@@ -6,7 +6,9 @@
   --muted: light-dark(#5b6170, #9aa1b2);
   --line: light-dark(#dde0e6, #2a2f3a);
   --accent: light-dark(#1f6f43, #5cc98a);
+  --accent-ink: light-dark(#ffffff, #0f1115);
   --ok: light-dark(#1f6f43, #5cc98a);
+  --warn: light-dark(#8a5a00, #f2c14e);
   --error: light-dark(#b42318, #ff8a80);
   --radius: 8px;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -14,6 +16,7 @@
 
 * {
   box-sizing: border-box;
+  min-width: 0;
 }
 
 body {
@@ -28,13 +31,20 @@ a {
   color: var(--accent);
 }
 
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.1;
+  margin: 0 0 12px;
+}
+
+/* Top bar */
+
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px 24px;
   flex-wrap: wrap;
-  padding: 12px max(4vw, 16px);
+  padding: 10px max(4vw, 16px);
   border-bottom: 1px solid var(--line);
 }
 
@@ -53,6 +63,49 @@ a {
   border-radius: 4px;
   background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 11px 11px;
   border: 1px solid var(--ink);
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.nav a {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav a.active {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
 }
 
 .lang-switch {
@@ -78,26 +131,32 @@ a {
   border-color: var(--ink);
 }
 
-.lang-switch button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* Layout */
 
 .content {
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 32px max(4vw, 16px);
 }
 
-h1 {
-  font-size: clamp(28px, 4vw, 40px);
-  line-height: 1.1;
-  margin: 0 0 12px;
+.narrow {
+  max-width: 440px;
 }
 
 .lead {
   font-size: 18px;
   color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
 }
 
 .card {
@@ -113,37 +172,249 @@ h1 {
   font-size: 18px;
 }
 
-.status {
+.details {
   display: grid;
-  grid-template-columns: max-content max-content;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 24px;
   margin: 0;
 }
 
-.status dt {
+.details dt {
   color: var(--muted);
 }
 
-.status dd {
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.button.danger {
+  background: transparent;
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.button.small {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Forms */
+
+.form {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 500;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--error);
+}
+
+.alert {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid currentColor;
+}
+
+.alert p {
   margin: 0;
 }
 
+.alert.error {
+  color: var(--error);
+}
+
+/* Badges and pills */
+
+.badge,
 .pill {
   display: inline-block;
   padding: 0 10px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   border: 1px solid currentColor;
+  white-space: nowrap;
 }
 
+.role-student {
+  color: var(--muted);
+}
+
+.role-teacher,
+.status-approved,
 .pill.ok {
   color: var(--ok);
 }
 
+.role-admin,
+.status-pending {
+  color: var(--warn);
+}
+
+.status-rejected,
 .pill.error {
   color: var(--error);
 }
 
 .pill.checking {
   color: var(--muted);
+}
+
+/* Tabs and tables */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.table th {
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--ink);
+  padding: 8px 10px;
+}
+
+.table td {
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  vertical-align: top;
+}
+
+.wrap-text {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .topbar-right {
+    margin-left: 0;
+  }
+
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .details dd {
+    margin-bottom: 8px;
+  }
 }

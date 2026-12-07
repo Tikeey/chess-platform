@@ -284,8 +284,8 @@ docker-compose.yml        db (PostgreSQL 17) + backend + frontend
 .env.example              optional overrides; the real .env is never committed
 backend/                  Django + DRF (Python 3.12, runs in Docker)
   config/                 settings.py (all config from env vars), urls.py
-  apps/accounts/          custom User model (role, language, timezone, avatar)
-  apps/core/              health and CSRF endpoints
+  apps/accounts/          User model, auth API, teacher requests, role permissions
+  apps/core/              health/CSRF endpoints, API error format, seed_demo command
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
@@ -305,7 +305,8 @@ New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
 | Make migrations | `docker compose exec backend python manage.py makemigrations` |
 | Backend tests | `docker compose exec backend python manage.py test` |
 | Django shell | `docker compose exec backend python manage.py shell` |
-| Create admin user | `docker compose exec backend python manage.py createsuperuser` |
+| Seed demo data | `docker compose exec backend python manage.py seed_demo` (idempotent; demo logins are listed in `backend/apps/core/management/commands/seed_demo.py`) |
+| Create admin user | `docker compose exec backend python manage.py createsuperuser` (a superuser gets the `admin` role) |
 | Check translation keys | `cd frontend && npm run check:i18n` |
 | Frontend build | `cd frontend && npm run build` |
 
@@ -315,10 +316,25 @@ Python is not installed on the host machine; run all backend commands inside the
 - The browser only talks to Vite (port 5173). Vite proxies `/api` and `/media` to Django, so session and CSRF cookies are same-origin and no CORS setup is needed.
 - Unsafe requests (POST/PUT/PATCH/DELETE) send the `X-CSRFToken` header; `GET /api/csrf/` sets the cookie if it is missing.
 - DRF default: session authentication, `IsAuthenticated` permission. Public endpoints must opt out explicitly with `AllowAny`.
-- The API returns error codes, not translated text; the frontend translates them.
+- **Error format** (`apps/core/exceptions.py`): `{"code": "..."}`, or for validation `{"code": "validation_error", "fields": {"email": ["email_taken"]}, "errors": []}`. The frontend maps every code to `errors.<code>` (`src/api/errors.js`), so each new code needs a key in all three locale files.
+- Business rules live in `services.py` of each app (views stay thin); state conflicts raise `Conflict(code="...")` → HTTP 409.
+- Role checks: `apps/accounts/permissions.py` (`IsPlatformAdmin`, `IsTeacherOrAdmin`). The React `RequireAuth` guard only hides pages; the API is the real check.
+- Vite in Docker uses file polling (`VITE_USE_POLLING`), because file events from a Windows host do not reach the container.
+
+### API so far
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /api/auth/register/` | anyone | create a student and log in |
+| `POST /api/auth/login/` | anyone | log in by username or email |
+| `POST /api/auth/logout/` | anyone | end the session |
+| `GET /api/auth/me/` | anyone | `{"user": {...}}` or `{"user": null}` |
+| `PATCH /api/auth/me/` | logged in | update `language`, `timezone` |
+| `GET/POST /api/teacher-requests/mine/` | logged in (POST: students) | latest own request / submit one |
+| `GET /api/admin/teacher-requests/?status=` | admin | list requests |
+| `POST /api/admin/teacher-requests/<id>/approve/` and `/reject/` | admin | review; approval makes the user a teacher |
 
 ### Still to add
-- **Seed script** (management command) creating demo data: one user per role, sample public and private classes, ~200 Lichess puzzles from a fixture file, some rating history.
+- Extend `seed_demo` as features land: sample public and private classes, ~200 Lichess puzzles from a fixture file, some rating history.
 - `docs/` is the students' area for presentation artifacts (section 3).
 
 ---

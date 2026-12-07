@@ -10,6 +10,8 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // File events from a Windows host do not reach a Docker container, so poll instead.
+    watch: process.env.VITE_USE_POLLING === "true" ? { usePolling: true, interval: 300 } : undefined,
     proxy: {
       "/api": { target: apiTarget, changeOrigin: false },
       "/media": { target: apiTarget, changeOrigin: false },

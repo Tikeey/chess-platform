@@ -1,10 +1,18 @@
 import { useTranslation } from "react-i18next";
-import { Link, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext.jsx";
 import LanguageSwitcher from "./LanguageSwitcher.jsx";
 
 export default function Layout() {
   const { t } = useTranslation();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    await logout();
+    navigate("/");
+  }
 
   return (
     <div className="app">
@@ -13,7 +21,42 @@ export default function Layout() {
           <span className="brand-mark" aria-hidden="true" />
           {t("app.name")}
         </Link>
-        <LanguageSwitcher />
+
+        <nav className="nav" aria-label={t("nav.label")}>
+          <NavLink to="/" end>
+            {t("nav.home")}
+          </NavLink>
+          {user && <NavLink to="/profile">{t("nav.profile")}</NavLink>}
+          {user?.role === "admin" && (
+            <NavLink to="/admin/teacher-requests">{t("nav.teacherRequests")}</NavLink>
+          )}
+        </nav>
+
+        <div className="topbar-right">
+          <LanguageSwitcher />
+          {user ? (
+            <div className="account">
+              <span className="account-name">
+                {user.username}
+                <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
+              </span>
+              <button type="button" className="button ghost" onClick={handleLogout}>
+                {t("auth.logout")}
+              </button>
+            </div>
+          ) : (
+            user === null && (
+              <div className="account">
+                <Link className="button ghost" to="/login">
+                  {t("auth.login")}
+                </Link>
+                <Link className="button" to="/register">
+                  {t("auth.register")}
+                </Link>
+              </div>
+            )
+          )}
+        </div>
       </header>
       <main className="content">
         <Outlet />

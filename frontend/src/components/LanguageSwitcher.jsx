@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
 
-import { LANGUAGES, changeLanguage } from "../i18n";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { LANGUAGES } from "../i18n";
 
 export default function LanguageSwitcher() {
   const { t, i18n } = useTranslation();
+  const { setLanguage } = useAuth();
 
   return (
     <div className="lang-switch" role="group" aria-label={t("language.label")}>
@@ -13,7 +15,7 @@ export default function LanguageSwitcher() {
           type="button"
           className={i18n.resolvedLanguage === code ? "active" : ""}
           aria-pressed={i18n.resolvedLanguage === code}
-          onClick={() => changeLanguage(code)}
+          onClick={() => setLanguage(code)}
           title={label}
         >
           {code.toUpperCase()}

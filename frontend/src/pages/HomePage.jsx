@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function HomePage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [state, setState] = useState("checking");
 
   useEffect(() => {
@@ -19,17 +22,31 @@ export default function HomePage() {
 
   return (
     <section>
-      <h1>{t("home.title")}</h1>
+      <h1>{user ? t("home.greeting", { name: user.username }) : t("home.title")}</h1>
       <p className="lead">{t("app.tagline")}</p>
-      <p>{t("home.intro")}</p>
+
+      {user === null && (
+        <div className="actions">
+          <Link className="button" to="/register">
+            {t("auth.register")}
+          </Link>
+          <Link className="button ghost" to="/login">
+            {t("auth.login")}
+          </Link>
+        </div>
+      )}
 
       <div className="card">
         <h2>{t("status.title")}</h2>
-        <dl className="status">
+        <dl className="details">
           <dt>{t("status.api")}</dt>
-          <dd className={`pill ${state}`}>{t(`status.${state}`)}</dd>
+          <dd>
+            <span className={`pill ${state}`}>{t(`status.${state}`)}</span>
+          </dd>
           <dt>{t("status.database")}</dt>
-          <dd className={`pill ${state}`}>{t(`status.${state}`)}</dd>
+          <dd>
+            <span className={`pill ${state}`}>{t(`status.${state}`)}</span>
+          </dd>
         </dl>
       </div>
     </section>

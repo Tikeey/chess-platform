@@ -6,9 +6,19 @@
   "language": {
     "label": "Language"
   },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "profile": "Profile",
+    "teacherRequests": "Teacher requests"
+  },
+  "common": {
+    "loading": "Loading…",
+    "sending": "Sending…"
+  },
   "home": {
     "title": "Welcome",
-    "intro": "The platform is being built. This page checks that the frontend, the API and the database work together."
+    "greeting": "Hello, {{name}}!"
   },
   "status": {
     "title": "System status",
@@ -17,6 +27,88 @@
     "ok": "Working",
     "checking": "Checking…",
     "error": "Unavailable"
+  },
+  "auth": {
+    "login": "Log in",
+    "logout": "Log out",
+    "register": "Sign up",
+    "loginTitle": "Log in",
+    "registerTitle": "Create an account",
+    "loginField": "Username or email",
+    "username": "Username",
+    "usernameHint": "Letters, digits and @ . + - _ only.",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters, not only digits.",
+    "noAccount": "No account yet?",
+    "haveAccount": "Already have an account?"
+  },
+  "roles": {
+    "student": "Student",
+    "teacher": "Teacher",
+    "admin": "Admin"
+  },
+  "profile": {
+    "title": "Profile",
+    "role": "Role",
+    "memberSince": "Member since"
+  },
+  "teacherRequest": {
+    "title": "Become a teacher",
+    "intro": "Teachers create private classes, publish lessons and assignments, and see their students' results. An admin reviews every request.",
+    "message": "Message",
+    "messageHint": "Tell the admin about your chess and teaching experience (optional).",
+    "submit": "Send request",
+    "sentOn": "sent on {{date}}",
+    "pendingText": "Your request is waiting for an admin's decision.",
+    "rejectedText": "Your request was rejected. You can send a new one.",
+    "alreadyTeacher": "You are a teacher. You can create private classes.",
+    "status": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "admin": {
+    "actions": "Actions",
+    "teacherRequests": {
+      "title": "Teacher requests",
+      "filter": "Filter by status",
+      "empty": "No requests here.",
+      "sent": "Sent",
+      "reviewedBy": "Reviewed by",
+      "approve": "Approve",
+      "reject": "Reject"
+    }
+  },
+  "errors": {
+    "unknown": "Something went wrong. Please try again.",
+    "network": "The server is not responding. Check your connection and try again.",
+    "permission_denied": "You do not have access to this page.",
+    "not_authenticated": "Please log in first.",
+    "authentication_failed": "Login failed.",
+    "invalid_credentials": "Wrong username, email or password.",
+    "not_found": "Not found.",
+    "method_not_allowed": "This action is not allowed.",
+    "parse_error": "The request could not be read.",
+    "throttled": "Too many attempts. Please wait a little.",
+    "conflict": "This action conflicts with the current state.",
+    "required": "This field is required.",
+    "blank": "This field cannot be empty.",
+    "null": "This field is required.",
+    "invalid": "The value is not valid.",
+    "max_length": "The value is too long.",
+    "invalid_choice": "Choose one of the available options.",
+    "invalid_timezone": "Unknown timezone.",
+    "username_taken": "This username is already taken.",
+    "email_taken": "This email is already registered.",
+    "password_too_short": "The password is too short: use at least 8 characters.",
+    "password_too_common": "This password is too common.",
+    "password_entirely_numeric": "The password cannot be only digits.",
+    "password_too_similar": "The password is too similar to your username or email.",
+    "already_teacher": "You already have the teacher role.",
+    "request_already_pending": "You already have a request waiting for review.",
+    "request_already_reviewed": "This request has already been reviewed."
   },
   "notFound": {
     "title": "Page not found",

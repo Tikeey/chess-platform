@@ -7,6 +7,7 @@ urlpatterns = [
     # Internal fallback only; the graded admin panel is the React one (section 9).
     path("django-admin/", admin.site.urls),
     path("api/", include("apps.core.urls")),
+    path("api/", include("apps.accounts.urls")),
 ]
 
 if settings.DEBUG:

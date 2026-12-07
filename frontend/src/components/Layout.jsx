@@ -29,6 +29,8 @@ export default function Layout() {
           <NavLink to="/" end>
             {t("nav.home")}
           </NavLink>
+          {user && <NavLink to="/classes">{t("nav.classes")}</NavLink>}
+          {user && <NavLink to="/puzzles">{t("nav.puzzles")}</NavLink>}
           {user && <NavLink to="/profile">{t("nav.profile")}</NavLink>}
           {user?.role === "admin" && (
             <NavLink to="/admin/teacher-requests">{t("nav.teacherRequests")}</NavLink>
@@ -42,6 +44,9 @@ export default function Layout() {
               <span className="account-name">
                 {user.username}
                 <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
+                <span className="rating" title={t("profile.rating")}>
+                  {user.rating}
+                </span>
               </span>
               <button type="button" className="button ghost" onClick={handleLogout}>
                 {t("auth.logout")}

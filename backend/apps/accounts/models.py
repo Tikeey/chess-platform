@@ -5,6 +5,10 @@ from django.db import models
 from django.db.models import Q
 
 
+def default_rating():
+    return settings.RATING_START
+
+
 class UserManager(DjangoUserManager):
     def create_superuser(self, username, email=None, password=None, **extra_fields):
         # A Django superuser is also a platform admin.
@@ -30,6 +34,9 @@ class User(AbstractUser):
     language = models.CharField(max_length=2, choices=Language.choices, default=Language.RU)
     timezone = models.CharField(max_length=64, default="Asia/Almaty")
     avatar = models.ImageField(upload_to="avatars/", blank=True)
+    # Current global rating (6.4). Changed only through apps.rating.services,
+    # which also writes the RatingEvent ledger.
+    rating = models.IntegerField(default=default_rating)
 
     objects = UserManager()
 

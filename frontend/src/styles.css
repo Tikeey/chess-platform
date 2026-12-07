@@ -255,7 +255,9 @@ textarea:focus-visible {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select,
+.inline-form input {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -404,6 +406,410 @@ textarea:focus-visible {
   flex-wrap: wrap;
 }
 
+/* Puzzles */
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-head .actions {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filters .tabs {
+  flex: 1;
+}
+
+.select {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.select select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.result-solved,
+.delta-up {
+  color: var(--ok);
+}
+
+.result-failed,
+.delta-down {
+  color: var(--error);
+}
+
+.result-in_progress {
+  color: var(--warn);
+}
+
+.delta-up,
+.delta-down {
+  font-weight: 600;
+}
+
+.rating {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.puzzle {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.puzzle-side h1 {
+  margin-top: 0;
+}
+
+.puzzle-board h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+}
+
+.board-placeholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-width: 560px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  text-align: center;
+}
+
+.promotion {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.promotion p {
+  margin: 0 0 8px;
+}
+
+.puzzle-status {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  background: var(--surface);
+}
+
+.puzzle-status p {
+  margin: 6px 0 0;
+}
+
+.puzzle-status.correct,
+.puzzle-status.solved {
+  border-left-color: var(--ok);
+}
+
+.puzzle-status.failed {
+  border-left-color: var(--error);
+}
+
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.themes .badge {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 14px;
+}
+
+/* Classes and lessons */
+
+.class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.class-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.class-card:hover {
+  border-color: var(--accent);
+}
+
+.class-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+
+.class-card .badge {
+  justify-self: start;
+}
+
+.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.type-public {
+  color: var(--ok);
+}
+
+.type-private,
+.status-owner {
+  color: var(--muted);
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+}
+
+.inline-form input {
+  width: 14ch;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.join-code {
+  margin: 8px 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+}
+
+.invite-link code {
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.progress-bar {
+  flex: 1;
+  max-width: 320px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.lesson-group h3 {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.lesson-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.lesson-list li {
+  padding-left: 4px;
+}
+
+.lesson-list li > * + * {
+  margin-left: 10px;
+}
+
+.lesson {
+  max-width: 760px;
+}
+
+.markdown {
+  line-height: 1.6;
+}
+
+.markdown pre,
+.markdown code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 14px;
+}
+
+.markdown pre {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.diagram {
+  max-width: 340px;
+  margin: 16px 0;
+}
+
+.diagram figcaption {
+  margin-top: 6px;
+}
+
+.fen-error {
+  padding: 12px;
+  border: 1px dashed var(--error);
+  border-radius: var(--radius);
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
+.lesson-nav {
+  justify-content: space-between;
+  margin-top: 32px;
+}
+
+.lesson-form {
+  max-width: 760px;
+}
+
+.content-editor {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 14px !important;
+}
+
+.preview-box {
+  min-height: 200px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tabs.compact {
+  margin: 0 0 8px;
+}
+
+.picked,
+.picker-results {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding-left: 24px;
+}
+
+.picker-results {
+  list-style: none;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.picked li,
+.picker-results li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.radio-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.radio-group legend {
+  margin-bottom: 6px;
+}
+
+.radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+  font-weight: 400;
+}
+
+.radio-group input {
+  width: auto;
+  min-height: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .puzzle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 600px) {
   .topbar-right {
     margin-left: 0;
@@ -417,4 +823,8 @@ textarea:focus-visible {
   .details dd {
     margin-bottom: 8px;
   }
+}
+
+.class-card.closed:hover {
+  border-color: var(--line);
 }

@@ -258,18 +258,19 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
-| User | id (PK), username, email, password_hash, role, language, timezone, avatar, created_at | — |
+| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, created_at | — |
 | CharacterProfile | id (PK), xp, piece_level, streak_current, streak_best | user_id → User (unique) |
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
-| Class | id (PK), title, description, type (public/private), join_code, level, access_tier | owner_id → User |
-| ClassMembership | id (PK), status (pending/approved/rejected), joined_at | class_id → Class, user_id → User |
+| Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level, access_tier (not added yet, 6.9) | owner_id → User |
+| ClassMembership (model Membership) | id (PK), status (pending/approved/rejected), created_at, decided_at | class_id → Class, user_id → User |
 | Lesson | id (PK), title, content (Markdown), level_no (nullable, public courses only), position | class_id → Class |
+| LessonTask | id (PK), position | lesson_id → Lesson, task_id → Task |
 | Material | id (PK), type (file/link), title, url_or_file | class_id → Class, lesson_id → Lesson (nullable), created_by → User |
-| Task | id (PK), title, difficulty, position_fen, solution_moves, themes, source (lichess/teacher), source_id | created_by → User (nullable for imported) |
+| Task | id (PK), title, difficulty, position_fen, solution_moves, themes, source (lichess/teacher), source_id, source_url | created_by → User (nullable for imported) |
 | Assignment | id (PK), title, due_at | class_id → Class, created_by → User |
 | AssignmentTask | id (PK) | assignment_id → Assignment, task_id → Task |
-| Attempt | id (PK), is_correct, mistakes_count, points_delta, created_at | user_id → User, task_id → Task, assignment_id → Assignment (nullable) |
-| RatingEvent | id (PK), delta, reason, created_at | user_id → User, class_id → Class (nullable), attempt_id → Attempt (nullable) |
+| Attempt | id (PK), status (in_progress/solved/failed), ply, is_rated, rating_delta, created_at, finished_at | user_id → User, task_id → Task, assignment_id → Assignment (nullable) |
+| RatingEvent | id (PK), delta, rating_after, reason, created_at | user_id → User, class_id → Class (nullable), attempt_id → Attempt (nullable) |
 | ActivityDay | id (PK), date, solved_count | user_id → User (unique with date) |
 | Notification | id (PK), type, payload, is_read, created_at | user_id → User |
 
@@ -286,10 +287,16 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
   config/                 settings.py (all config from env vars), urls.py
   apps/accounts/          User model, auth API, teacher requests, role permissions
   apps/core/              health/CSRF endpoints, API error format, seed_demo command
+  apps/rating/            Elo formula (elo.py), RatingEvent ledger, apply_change (the only rating writer)
+  apps/puzzles/           Task + Attempt models, chess_logic.py (python-chess checks), import_puzzles
+    fixtures/             lichess_puzzles.csv: 200 Lichess puzzles (CC0), ratings 600–2200
+  apps/classes/           Classroom (= "Class"), Membership, Lesson, LessonTask; seed.py (demo courses)
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
   src/api/client.js       fetch wrapper: session cookie + X-CSRFToken
+  src/components/ChessBoard.jsx  react-chessboard wrapper: drag or click to move, promotion picker
+  src/components/Markdown.jsx    lesson content (react-markdown, no raw HTML); ```fen blocks become boards
   src/components/, src/pages/
   scripts/check-i18n.mjs  fails if the three locale files have different keys
 ```
@@ -306,11 +313,12 @@ New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
 | Backend tests | `docker compose exec backend python manage.py test` |
 | Django shell | `docker compose exec backend python manage.py shell` |
 | Seed demo data | `docker compose exec backend python manage.py seed_demo` (idempotent; demo logins are listed in `backend/apps/core/management/commands/seed_demo.py`) |
+| Re-import puzzles | `docker compose exec backend python manage.py import_puzzles [file.csv]` (Lichess CSV format; idempotent; seed_demo already runs it) |
 | Create admin user | `docker compose exec backend python manage.py createsuperuser` (a superuser gets the `admin` role) |
 | Check translation keys | `cd frontend && npm run check:i18n` |
 | Frontend build | `cd frontend && npm run build` |
 
-Python is not installed on the host machine; run all backend commands inside the `backend` container.
+Python is not installed on the host machine; run all backend commands inside the `backend` container. The dev server does not always notice **new** Python files (Windows bind mount): after adding a module, run `docker compose restart backend`.
 
 ### How the pieces connect
 - The browser only talks to Vite (port 5173). Vite proxies `/api` and `/media` to Django, so session and CSRF cookies are same-origin and no CORS setup is needed.
@@ -332,9 +340,25 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET/POST /api/teacher-requests/mine/` | logged in (POST: students) | latest own request / submit one |
 | `GET /api/admin/teacher-requests/?status=` | admin | list requests |
 | `POST /api/admin/teacher-requests/<id>/approve/` and `/reject/` | admin | review; approval makes the user a teacher |
+| `GET /api/puzzles/?min_rating=&max_rating=&status=&page=` | logged in | paginated list (20) with `my_result`; `status` is `new`, `solved` or `failed`; never the solution |
+| `POST /api/puzzles/` | teacher, admin | create a puzzle: `title, difficulty, position_fen, solution` (UCI, starting with the student's move), `themes` |
+| `GET /api/puzzles/next/` | logged in | an untried puzzle near the user's rating, or `{"task": null}` |
+| `GET /api/puzzles/<id>/` | logged in | puzzle data; `themes` only after a finished attempt |
+| `POST /api/puzzles/<id>/attempts/` | logged in | resume the open attempt or start one; returns `fen`, `is_rated` |
+| `POST /api/attempts/<id>/moves/` | the attempt's owner | `{"uci": "e2e4"}` → `correct`, opponent `reply`, `attempt`, new `rating` |
+| `GET /api/classes/?scope=mine` (or `public`) | logged in | my classes (owned, member, pending) or all public courses, with `my_status` |
+| `POST /api/classes/` | teacher, admin | create; `type: public` is admin-only (403 `public_class_admin_only`); private classes get a `join_code` |
+| `GET/PATCH/DELETE /api/classes/<id>/` | viewer / owner or admin | a private class is 404 for non-members; `join_code` only for managers; `type` cannot change |
+| `POST /api/classes/<id>/join/`, `/leave/` | logged in | join a public course at once; leave a class |
+| `GET/POST /api/join/<code>/` | logged in | preview a private class by code / send a join request (pending) |
+| `POST /api/classes/<id>/regenerate-code/` | owner, admin | new join code; the old one stops working |
+| `GET /api/classes/<id>/members/?status=` | owner, admin | members and requests |
+| `POST /api/memberships/<id>/approve/`, `/reject/`; `DELETE /api/memberships/<id>/` | owner, admin | decide a pending request; remove a member |
+| `GET/POST /api/classes/<id>/lessons/` | viewer / owner or admin | lessons with `done` progress / create (`title, content, level_no, task_ids`) |
+| `GET/PATCH/DELETE /api/lessons/<id>/` | viewer / owner or admin | lesson with its puzzles and previous/next ids |
 
 ### Still to add
-- Extend `seed_demo` as features land: sample public and private classes, ~200 Lichess puzzles from a fixture file, some rating history.
+- Extend `seed_demo` as features land: some rating history (classes, lessons and puzzles are seeded already).
 - `docs/` is the students' area for presentation artifacts (section 3).
 
 ---
@@ -400,3 +424,8 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-06 | Auth: Django session authentication with CSRF, no JWT (section 9) |
 | 2026-12-06 | The students make the presentation themselves; the agent works only on the implementation (section 3) |
 | 2026-12-06 | Work split: the AI agent writes the code, the students review and refine it; the agent drafts kk/ru translations, the students review them (section 3) |
+| 2026-12-07 | Puzzle content: 200 Lichess puzzles fetched from the official Lichess/chess-puzzles dataset (HuggingFace rows API, CC0), 25 per 200-point band from 600 to 2200, solutions of at most 3 student moves; stored in `apps/puzzles/fixtures/` |
+| 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
+| 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
+| 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-07 | Lessons: no forced order (all lessons open), progress = lessons whose puzzles were all solved at least once; up to 20 puzzles per lesson; diagrams are drawn with White at the bottom. Not built yet: QR codes, materials (files), announcements, the class tag on rating events |

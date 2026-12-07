@@ -12,7 +12,7 @@ from .models import TeacherRequest, User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username", "email", "role", "language", "timezone", "avatar", "date_joined"]
+        fields = ["id", "username", "email", "role", "language", "timezone", "avatar", "rating", "date_joined"]
         read_only_fields = fields
 
 

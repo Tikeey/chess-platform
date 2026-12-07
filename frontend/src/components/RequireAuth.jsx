@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext.jsx";
 
@@ -15,6 +15,7 @@ export default function RequireAuth({ roles }) {
     return (
       <section>
         <h1>{t("errors.permission_denied")}</h1>
+        <Link to="/">{t("notFound.back")}</Link>
       </section>
     );
   }

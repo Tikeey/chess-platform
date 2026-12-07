@@ -10,8 +10,11 @@ export default function Layout() {
   const navigate = useNavigate();
 
   async function handleLogout() {
+    // Leave the current page first. Otherwise a protected page (e.g. /admin/...) sees
+    // user = null, redirects to /login and remembers itself as "from", so the next
+    // account to log in is sent back to a page it may not be allowed to see.
+    navigate("/", { replace: true });
     await logout();
-    navigate("/");
   }
 
   return (

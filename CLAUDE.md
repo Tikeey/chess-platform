@@ -11,7 +11,7 @@ This file is the single source of truth for the AI agent working on this project
 - At the start of a session, check which open questions block the current task and ask about them first. Keep questions short and grouped.
 - If you notice a contradiction, a missing edge case, or a scope risk anywhere in this file, say so. Do not just comply.
 - Language: **chat with the user in Russian** unless they switch. **Code, comments, commit messages, docs and this file are in English.**
-- Do not choose or change the **tech stack** on your own (see section 8). Do not scaffold the project until the stack is confirmed.
+- Do not choose or change the **tech stack** on your own (see section 9). Do not scaffold the project until the stack is confirmed.
 - Work in small, reviewable steps. Explain non-obvious decisions briefly. Never commit secrets.
 
 ---
@@ -37,10 +37,21 @@ This file is the single source of truth for the AI agent working on this project
 
 This project is the final exam project for the course **Basics of Information Systems** (Bachelor, School of Information Technologies and Engineering), fall 2026–2027.
 
-- Format: offline project presentation, **180 minutes**, **language of the exam: English**.
+- Format: in-person ("offline") project presentation, **180 minutes**, **language of the exam: English**. **Internet is available** in the room, but the project must still start locally as a fallback.
 - The team presents slides **and** demonstrates the working project.
-- Team: 2 students + AI agent.
-- Exam date: **TBD** (see Open Questions).
+- Team: 2 students + AI agent. **Work split:** the AI agent writes the code; the students review and refine it. Kazakh (and Russian) UI translations are drafted by the agent and reviewed by the students, who report corrections. **The presentation (slides, SWOT, competitors, diagrams) is made by the students; the agent focuses only on implementing the project** and does not work on slides unless asked.
+- Exam date: **2026-12-22**. Time budget: about **15 hours per week per student** (roughly 65–70 person-hours in total from 2026-12-06). Scope is strict MVP; see the stage plan below.
+
+### Stage plan (to 2026-12-22)
+
+| Dates | Stage |
+|---|---|
+| Dec 7–9 | Scaffolding (Docker Compose, Django + DRF, React), auth and roles, core models, seed script, i18n skeleton |
+| Dec 10–13 | Puzzles and interactive board with server-side check; classes (public and private, join + approve) and lessons |
+| Dec 14–16 | Assignments with due dates and results; rating ledger and leaderboards; onboarding |
+| Dec 17–18 | Search; admin panel |
+| Dec 19–20 | Full translation pass (ru / kk / en); slides and diagrams |
+| Dec 21 | Demo rehearsal, bug fixes, buffer |
 
 ### Grading (40 points total)
 
@@ -62,8 +73,8 @@ This project is the final exam project for the course **Basics of Information Sy
 |---|---|---|
 | Guest | Not logged in | Quick platform guide; a few sample puzzles (no saved progress, no rating); register / log in |
 | Student | Default role after registration | Join public classes; request to join private classes (code / link / QR); solve tasks; see own progress, rating, streak, calendar; edit profile and avatar |
-| Teacher | Role granted by an admin after a request | Everything a student can do, plus: create classes (private or public if allowed), approve or reject join requests, publish materials, lectures and assignments, create puzzles, see class results |
-| Admin | Platform administrator | Full CRUD on users, classes, lessons, tasks; review teacher requests; manage roles; moderate content |
+| Teacher | Role granted by an admin after a request | Everything a student can do, plus: create **private** classes (public classes are admin-only), approve or reject join requests, publish materials, lessons (lectures) and assignments, create puzzles, see class results |
+| Admin | Platform administrator | Full CRUD on users, classes, lessons, tasks; the only role that creates **public** classes; review teacher requests; manage roles; moderate content |
 
 Rules:
 - All permission checks are enforced **on the backend**, never only in the UI.
@@ -100,42 +111,72 @@ Rules:
 - Real payments (stub only)
 - Playing full games against an engine or other users
 - Native mobile apps
+- Telegram bot or Telegram Mini App (the product is a responsive web platform only; a Mini App wrapper may be mentioned as future work in the presentation)
 
-> The exam needs **more than 5 demoable functionalities**. The final list is still an open question (OQ-3). The MVP and Phase 2 items above are the candidates.
+### Demo functionality list (decided, OQ-3)
+
+The exam needs **more than 5 demoable functionalities**. Search, admin panel and multilanguage are graded separately and are not counted here.
+
+1. Registration, login, roles, teacher request
+2. Onboarding: questionnaire + test puzzle → initial rating and level
+3. Private class: join by code / link (QR optional), teacher accepts or rejects
+4. Public course: levels, ordered lessons, puzzles after each lesson
+5. Solving a puzzle on the interactive board with server-side check
+6. Assignments with due dates, per-student results for the teacher
+7. Rating: class leaderboard and class-to-class comparison
+8. *(reserve, only if time allows)* Streak and activity calendar
 
 ---
 
 ## 6. Domain rules
 
 ### 6.1 Onboarding and initial rating
-1. At registration the user fills a **short questionnaire**, then solves a **test puzzle** (or a few).
-2. Every new user starts with a **fixed number of rating points** (value TBD, keep it a config constant).
-3. Each **mistake** in the test tasks **subtracts points**. The points that remain become the user's **initial rating**.
-4. The result also sets the user's starting **level** (beginner / intermediate / advanced), which decides which tasks and public courses are recommended.
+1. At registration the user fills a **short questionnaire**, then solves **3 test puzzles** of increasing difficulty.
+2. Every new user starts with **1500** rating points (config constant).
+3. Each **failed test puzzle** counts as one mistake (same rule as 6.3: the first wrong move fails the puzzle) and subtracts **200** points (config constant). The initial rating is therefore between 900 and 1500. Onboarding puzzles do not go through the Elo formula.
+4. The result also sets the user's starting **level** (config thresholds): **beginner** < 1200, **intermediate** 1200–1399, **advanced** ≥ 1400. The level decides which tasks and public courses are recommended.
 
 ### 6.2 Classes
 **Private class**
 - Created by a teacher. Students join by **code, link or QR code**.
 - A join creates a **pending request**. The teacher (class creator) can **accept or reject** it.
-- Teams-like features: announcements/feed, materials (files, links), **lectures**, assignments with due dates, results per student.
+- Teams-like features: announcements/feed, materials (files, links), **lessons (lectures)**, assignments with due dates, results per student.
 
 **Public class**
 - Open to anyone, no approval needed.
 - Split into **levels**; works as a **tutorial-style course** (lessons in order, puzzles after each lesson, progress tracking).
 - Does not focus on individual students.
+- Created and edited **only by admins** (OQ-13). Demo public courses come from the seed script.
+
+**Lessons (lectures)** (OQ-14)
+- "Lecture" and "lesson" are one entity, `Lesson`, used in both public and private classes.
+- Content is **Markdown** (text, links; videos as links, no embedding). Render it safely (sanitize HTML).
+- A fenced block marked `fen` (```` ```fen ```` with a FEN string inside) renders as a **static board diagram**. Invalid FEN shows an error placeholder, not a crash.
+- No WYSIWYG editor: a Markdown textarea with a preview.
 
 ### 6.3 Tasks (puzzles)
 - Interactive board: the student makes moves, the system checks them against the stored solution.
 - Validation of chess rules and the solution check must be **authoritative on the server** (the client only helps the UX). Do not send full solutions to the client before the task is solved.
-- Task format, creation flow for teachers, hints and attempt limits: **open** (OQ-1).
 - Tasks have a **difficulty grade**. Which tasks a user sees depends on the **user's level or the class level**.
 
+**Format and rules (decided, OQ-1):**
+- A task is a position in **FEN** plus a solution as a sequence of moves in **UCI** (for example `e2e4`). Student moves and opponent replies alternate; after each correct student move the server returns the opponent's reply. The full solution never goes to the client.
+- **Teacher creation flow:** a form where the teacher pastes the FEN and the solution moves, with a live board preview. The server validates the FEN and that every move is legal (`python-chess`) before saving. No drag-and-drop position editor.
+- **Attempts (chess.com style):** the first wrong move fails the task and costs rating. The student may retry, but retries do not change the rating. **No hints** in the MVP.
+
+**Content source (decided, OQ-9):**
+- Puzzles come from the **Lichess puzzle database** (CC0 license): FEN, moves, difficulty rating, themes. A seed/import script loads a subset of about 200 puzzles, kept in the repo as a small fixture file.
+- Note on the Lichess format: its FEN is the position **before** the opponent's move, and the first move in its move list is the opponent's. The import script must apply that first move so the stored FEN is the position the student solves from.
+- Lessons: 2–3 short lessons in English, written by the team (AI-assisted), enough to demo a public course.
+
 ### 6.4 Rating
-- The rating changes through solving tasks (points gained, points lost on mistakes).
-- **Class leaderboard:** ranks members of one class.
-- **Between classes:** compare classes by the **average rating per active member** (not the sum, so large classes do not always win). The definition of "active" is TBD (OQ-6).
+- **One global rating per user** (OQ-5). Each rating event is tagged with an optional class, so class leaderboards can be computed.
+- **Formula: Elo** against the task's difficulty rating (Lichess puzzles already have one). Expected score `E = 1 / (1 + 10^((R_task − R_user) / 400))`; solved → `delta = K × (1 − E)`, failed → `delta = K × (0 − E)`; **K = 32** (config constant). Round to an integer. Only the first attempt at a task is rated (6.3). Task ratings do not change.
+- **Class leaderboard:** ranks approved members of one class by their global rating.
+- **Between classes:** compare classes by the **average rating per active member** (not the sum, so large classes do not always win). **Active member** (OQ-6): an approved member with at least one rated attempt in the last **14 days** (config constant). Classes with no active members are listed last, without an average.
 - Keep the rating logic in one isolated module with **unit tests**. Store changes as an append-only ledger of rating events so the rating can be audited and recomputed.
-- Whether the rating is global per user or per class membership is **open** (OQ-5). Draft default: one global rating, with each rating event tagged with an optional class so class leaderboards can be computed.
+
+> **Sections 6.5–6.7 are Phase 2 and FROZEN** until the MVP is done (re-check on 2026-12-18). Do not implement them before that. Exception: if reserve demo item 8 is reached, implement only the simple streak rule from 6.7.
 
 ### 6.5 Underdog system (DRAFT, needs careful design with the user, OQ-4)
 Goal: users at the bottom of the rating should stay interested, so they get **extra chances to earn points**, for example a choice between a task at their level or a harder task for more points.
@@ -159,10 +200,11 @@ The logic must be well thought out. Points to design and agree on before impleme
 - **Activity calendar**: GitHub-style heatmap of activity per day.
 - Day boundaries use the **user's timezone** (the users are in Kazakhstan, but store the timezone anyway).
 - Open details: what counts as activity, streak freeze or recovery (OQ-8).
+- **Fallback rule for reserve demo item 8:** the streak grows on any day with at least one solved puzzle; no freeze, no recovery.
 
 ### 6.8 Languages
 - The **interface** is available in **Russian, Kazakh and English**. No hardcoded UI strings: use translation keys and per-language files. A language switcher must be visible, and the choice is saved in the user profile.
-- **Lessons and tasks content** will be loaded later from a single external resource, in one language. Content translation is not needed now.
+- **Lessons and tasks content** is in English only (Lichess puzzles + team-written lessons, see 6.3). Content translation is not needed now. Puzzle theme names may be translated through UI keys.
 
 ### 6.9 Paid part (STUB)
 - Private classes with teachers are the paid product, but there is **no real payment**.
@@ -171,9 +213,13 @@ The logic must be well thought out. Points to design and agree on before impleme
 
 ---
 
-## 7. Search (TBD, OQ-2)
+## 7. Search (decided, OQ-2)
 
-The exam requires accurate search over **2–3 entity types** with a clean UI. Candidates: classes/courses, tasks, users (teachers). The final choice is open. Design the backend so that adding an entity type is easy.
+The exam requires accurate search over **2–3 entity types** with a clean UI.
+
+- Entity types: **classes/courses** (title, description), **tasks** (title, themes), **teachers** (username).
+- UI: one search field; results split into three tabs with counts.
+- Backend: simple case-insensitive field search in PostgreSQL; respect visibility (do not leak private classes the user cannot see). Design it so that adding an entity type is easy.
 
 ---
 
@@ -190,9 +236,19 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 
 ## 9. Tech stack
 
-**Not chosen yet. The user will decide.** Do not pick a stack on your own and do not scaffold until it is confirmed.
+**Decided (2026-12-06, OQ-11).** Do not change it without asking the user.
 
-When the stack is chosen, record it in the Decision Log and fill in section 11. The stack must support: a chess board with move validation, i18n for 3 languages, file upload (avatars, materials), role-based access, search, and a one-command local start for the demo.
+| Layer | Choice |
+|---|---|
+| Backend | Python, Django + Django REST Framework |
+| Chess logic (authoritative) | `python-chess` on the server |
+| Frontend | React (Vite) |
+| Board UI | `react-chessboard`; `chess.js` on the client for UX only (legal-move highlighting), never trusted |
+| UI i18n | `i18next` / `react-i18next`, one file per language (ru, kk, en) |
+| Database | PostgreSQL |
+| Run | Docker Compose: one command starts db, backend and frontend |
+| Admin panel | Custom React pages on top of DRF (this is what is graded); Django admin only as an internal fallback |
+| Auth | Django **session** authentication (HttpOnly session cookie + CSRF token); no JWT |
 
 ---
 
@@ -207,9 +263,9 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
 | Class | id (PK), title, description, type (public/private), join_code, level, access_tier | owner_id → User |
 | ClassMembership | id (PK), status (pending/approved/rejected), joined_at | class_id → Class, user_id → User |
-| Lesson | id (PK), title, content, level_no, position | class_id → Class |
+| Lesson | id (PK), title, content (Markdown), level_no (nullable, public courses only), position | class_id → Class |
 | Material | id (PK), type (file/link), title, url_or_file | class_id → Class, lesson_id → Lesson (nullable), created_by → User |
-| Task | id (PK), title, difficulty, position_fen, solution_moves | created_by → User |
+| Task | id (PK), title, difficulty, position_fen, solution_moves, themes, source (lichess/teacher), source_id | created_by → User (nullable for imported) |
 | Assignment | id (PK), title, due_at | class_id → Class, created_by → User |
 | AssignmentTask | id (PK) | assignment_id → Assignment, task_id → Task |
 | Attempt | id (PK), is_correct, mistakes_count, points_delta, created_at | user_id → User, task_id → Task, assignment_id → Assignment (nullable) |
@@ -221,11 +277,49 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 
 ## 11. Repository structure and commands
 
-**TBD after the stack is chosen.** Once known, document here: folder layout, how to install, run, test, lint and build, and how to seed demo data.
+### Layout
 
-Planned (stack-independent):
-- `docs/` for presentation artifacts: use-case diagram, ER diagram, SWOT, competitive analysis, as text sources (for example Mermaid or PlantUML).
-- A **seed script** creating demo data: one user per role, sample public and private classes, sample puzzles, some rating and streak history.
+```
+docker-compose.yml        db (PostgreSQL 17) + backend + frontend
+.env.example              optional overrides; the real .env is never committed
+backend/                  Django + DRF (Python 3.12, runs in Docker)
+  config/                 settings.py (all config from env vars), urls.py
+  apps/accounts/          custom User model (role, language, timezone, avatar)
+  apps/core/              health and CSRF endpoints
+  entrypoint.sh           migrate, then runserver
+frontend/                 React (Vite)
+  src/i18n/               i18next setup + locales/{ru,kk,en}.json
+  src/api/client.js       fetch wrapper: session cookie + X-CSRFToken
+  src/components/, src/pages/
+  scripts/check-i18n.mjs  fails if the three locale files have different keys
+```
+
+New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
+
+### Commands
+
+| Task | Command |
+|---|---|
+| Start everything | `docker compose up --build` → frontend http://localhost:5173, API http://localhost:8000/api/health/ |
+| Stop | `docker compose down` (add `-v` to also wipe the database) |
+| Make migrations | `docker compose exec backend python manage.py makemigrations` |
+| Backend tests | `docker compose exec backend python manage.py test` |
+| Django shell | `docker compose exec backend python manage.py shell` |
+| Create admin user | `docker compose exec backend python manage.py createsuperuser` |
+| Check translation keys | `cd frontend && npm run check:i18n` |
+| Frontend build | `cd frontend && npm run build` |
+
+Python is not installed on the host machine; run all backend commands inside the `backend` container.
+
+### How the pieces connect
+- The browser only talks to Vite (port 5173). Vite proxies `/api` and `/media` to Django, so session and CSRF cookies are same-origin and no CORS setup is needed.
+- Unsafe requests (POST/PUT/PATCH/DELETE) send the `X-CSRFToken` header; `GET /api/csrf/` sets the cookie if it is missing.
+- DRF default: session authentication, `IsAuthenticated` permission. Public endpoints must opt out explicitly with `AllowAny`.
+- The API returns error codes, not translated text; the frontend translates them.
+
+### Still to add
+- **Seed script** (management command) creating demo data: one user per role, sample public and private classes, ~200 Lichess puzzles from a fixture file, some rating history.
+- `docs/` is the students' area for presentation artifacts (section 3).
 
 ---
 
@@ -244,7 +338,7 @@ Planned (stack-independent):
 - [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
 - [ ] Search works across 2–3 entity types with accurate results
 - [ ] Admin panel: CRUD, role-based access, clean layout
-- [ ] Project starts locally with one command and has seeded demo data (the exam is offline)
+- [ ] Project starts locally with one command and has seeded demo data (fallback in case the network fails during the demo)
 - [ ] Slides ready: topic, aim, 3–5 objectives, 2–3 competitors, SWOT, use-case diagram (3+ actors, 5+ use cases), ER diagram (5+ entities with PK and FK)
 
 ---
@@ -253,20 +347,9 @@ Planned (stack-independent):
 
 | ID | Question | Draft default / notes |
 |---|---|---|
-| OQ-1 | Puzzle format, teacher creation flow, hints, attempt limits | Position as FEN + solution moves; teacher sets up a position on the board and records moves |
-| OQ-2 | Which 2–3 entity types does search cover? | Classes/courses, tasks, users (teachers) |
-| OQ-3 | Final list of 6+ functionalities for the demo | See section 5 |
-| OQ-4 | Underdog system: exact logic, thresholds, caps, anti-abuse | See section 6.5 |
-| OQ-5 | Rating: global per user or per class membership? | Global rating, events tagged with optional class |
-| OQ-6 | Definition of an "active member" for class averages | e.g. at least one attempt in the last N days |
-| OQ-7 | XP sources and thresholds for piece levels | Config constants |
-| OQ-8 | Streak and calendar details: what counts as activity, freeze/recovery | Solving at least one puzzle per day |
-| OQ-9 | Source of lesson and task content (the "single resource") | Language and format to be decided |
-| OQ-10 | Exam date and development timeline | Needed to split work into stages |
-| OQ-11 | Tech stack | The user will decide |
-| OQ-12 | Starting rating value and penalty per mistake in onboarding | Config constants |
-| OQ-13 | Who can create public classes: admins only, or approved teachers too? | Admins and approved teachers |
-| OQ-14 | Lectures: structure and content format (rich text, embedded boards, video links?) | To discuss |
+| OQ-4 | Underdog system: exact logic, thresholds, caps, anti-abuse | **Frozen** (Phase 2), re-check 2026-12-18. See section 6.5 |
+| OQ-7 | XP sources and thresholds for piece levels | **Frozen** (Phase 2), re-check 2026-12-18 |
+| OQ-8 | Streak and calendar details: what counts as activity, freeze/recovery | **Frozen** (Phase 2); fallback rule in 6.7 |
 
 ---
 
@@ -284,3 +367,20 @@ Planned (stack-independent):
 | 2026-12-06 | Character with uploaded avatar; piece badge next to the username; XP and rating are separate systems |
 | 2026-12-06 | Streak (flame) and GitHub-style activity calendar are wanted |
 | 2026-12-06 | This file is CLAUDE.md in English; open questions are tracked here so the agent closes them with the user |
+| 2026-12-06 | Exam is in person with internet available; a one-command local start is still required as a fallback |
+| 2026-12-06 | Platform form: web only, responsive (mobile-friendly) layout; no Telegram bot or Mini App |
+| 2026-12-06 | OQ-10: exam on 2026-12-22; about 15 h/week per student; strict MVP with the stage plan in section 3 |
+| 2026-12-06 | OQ-3: demo functionality list 1–7 (section 5); streak and calendar are reserve item 8 |
+| 2026-12-06 | OQ-11: Django + DRF + python-chess, React (Vite) + react-chessboard + i18next, PostgreSQL, Docker Compose (section 9) |
+| 2026-12-06 | OQ-1: FEN + UCI solution, server replies with opponent moves; teacher creates via FEN/moves form with preview; first wrong move fails, retries unrated, no hints (6.3) |
+| 2026-12-06 | OQ-9: puzzles from the Lichess puzzle DB (CC0, ~200 seeded); 2–3 team-written English lessons (6.3) |
+| 2026-12-06 | OQ-2: search over classes/courses, tasks, teachers; one field, three result tabs (section 7) |
+| 2026-12-06 | OQ-5: one global Elo rating (K = 32) against the task rating; events tagged with optional class (6.4) |
+| 2026-12-06 | OQ-12: onboarding = 3 test puzzles, start 1500, −200 per failed puzzle; levels <1200 / 1200–1399 / ≥1400 (6.1) |
+| 2026-12-06 | OQ-6: active member = approved member with a rated attempt in the last 14 days (6.4) |
+| 2026-12-06 | OQ-13: only admins create public classes; teachers create private classes (sections 4, 6.2) |
+| 2026-12-06 | OQ-14: lecture = Lesson; Markdown content with ```fen blocks rendered as static boards; videos as links (6.2) |
+| 2026-12-06 | OQ-4, OQ-7, OQ-8 frozen as Phase 2 until 2026-12-18; simple streak fallback rule recorded in 6.7 |
+| 2026-12-06 | Auth: Django session authentication with CSRF, no JWT (section 9) |
+| 2026-12-06 | The students make the presentation themselves; the agent works only on the implementation (section 3) |
+| 2026-12-06 | Work split: the AI agent writes the code, the students review and refine it; the agent drafts kk/ru translations, the students review them (section 3) |

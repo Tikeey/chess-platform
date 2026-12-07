@@ -1,0 +1,149 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0f1115);
+  --surface: light-dark(#f4f5f7, #181b22);
+  --ink: light-dark(#14161a, #e8eaef);
+  --muted: light-dark(#5b6170, #9aa1b2);
+  --line: light-dark(#dde0e6, #2a2f3a);
+  --accent: light-dark(#1f6f43, #5cc98a);
+  --ok: light-dark(#1f6f43, #5cc98a);
+  --error: light-dark(#b42318, #ff8a80);
+  --radius: 8px;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+a {
+  color: var(--accent);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px max(4vw, 16px);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 11px 11px;
+  border: 1px solid var(--ink);
+}
+
+.lang-switch {
+  display: flex;
+  gap: 4px;
+}
+
+.lang-switch button {
+  min-width: 44px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.lang-switch button.active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.lang-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px max(4vw, 16px);
+}
+
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.1;
+  margin: 0 0 12px;
+}
+
+.lead {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.card {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.status {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.status dt {
+  color: var(--muted);
+}
+
+.status dd {
+  margin: 0;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  border: 1px solid currentColor;
+}
+
+.pill.ok {
+  color: var(--ok);
+}
+
+.pill.error {
+  color: var(--error);
+}
+
+.pill.checking {
+  color: var(--muted);
+}

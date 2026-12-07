@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Chess Platform",
+    "tagline": "Learn chess freely and step by step: classes, puzzles and ratings."
+  },
+  "language": {
+    "label": "Language"
+  },
+  "home": {
+    "title": "Welcome",
+    "intro": "The platform is being built. This page checks that the frontend, the API and the database work together."
+  },
+  "status": {
+    "title": "System status",
+    "api": "API",
+    "database": "Database",
+    "ok": "Working",
+    "checking": "Checking…",
+    "error": "Unavailable"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to home"
+  }
+}

@@ -1,0 +1,256 @@
+from io import StringIO
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from .models import TeacherRequest, User
+
+STRONG_PASSWORD = "Knight-Fork-2026"
+
+
+def make_user(username, role=User.Role.STUDENT, password=STRONG_PASSWORD):
+    return User.objects.create_user(
+        username=username, email=f"{username}@example.com", password=password, role=role
+    )
+
+
+class RegisterTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def register(self, **overrides):
+        payload = {
+            "username": "newbie",
+            "email": "Newbie@Example.com",
+            "password": STRONG_PASSWORD,
+            "language": "kk",
+        }
+        payload.update(overrides)
+        return self.client.post(reverse("register"), payload, format="json")
+
+    def test_register_creates_student_and_logs_in(self):
+        response = self.register()
+        self.assertEqual(response.status_code, 201)
+        user = response.json()["user"]
+        self.assertEqual(user["role"], "student")
+        self.assertEqual(user["language"], "kk")
+        self.assertEqual(user["email"], "newbie@example.com")
+        self.assertNotIn("password", user)
+        me = self.client.get(reverse("me")).json()["user"]
+        self.assertEqual(me["username"], "newbie")
+
+    def test_role_cannot_be_chosen_at_registration(self):
+        response = self.register(role="admin")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username="newbie").role, User.Role.STUDENT)
+
+    def test_duplicate_username_and_email_return_codes(self):
+        make_user("taken")
+        response = self.register(username="TAKEN", email="taken@example.com")
+        self.assertEqual(response.status_code, 400)
+        body = response.json()
+        self.assertEqual(body["code"], "validation_error")
+        self.assertEqual(body["fields"]["username"], ["username_taken"])
+        self.assertEqual(body["fields"]["email"], ["email_taken"])
+
+    def test_all_field_errors_are_returned_together(self):
+        make_user("taken")
+        response = self.register(username="taken", password="12345")
+        fields = response.json()["fields"]
+        self.assertEqual(fields["username"], ["username_taken"])
+        self.assertIn("password_too_short", fields["password"])
+
+    def test_password_similar_to_username_is_rejected(self):
+        response = self.register(username="grandmaster", password="grandmaster1")
+        self.assertIn("password_too_similar", response.json()["fields"]["password"])
+
+    def test_weak_password_returns_validator_codes(self):
+        response = self.register(password="12345")
+        self.assertEqual(response.status_code, 400)
+        codes = response.json()["fields"]["password"]
+        self.assertIn("password_too_short", codes)
+        self.assertIn("password_entirely_numeric", codes)
+
+
+class LoginLogoutTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = make_user("player")
+
+    def test_login_with_username_or_email(self):
+        for identifier in ("player", "PLAYER@example.com"):
+            response = self.client.post(
+                reverse("login"), {"login": identifier, "password": STRONG_PASSWORD}, format="json"
+            )
+            self.assertEqual(response.status_code, 200, identifier)
+            self.assertEqual(response.json()["user"]["username"], "player")
+            self.client.post(reverse("logout"))
+
+    def test_wrong_password_returns_invalid_credentials(self):
+        response = self.client.post(
+            reverse("login"), {"login": "player", "password": "nope"}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), {"code": "invalid_credentials"})
+
+    def test_inactive_user_cannot_log_in(self):
+        self.user.is_active = False
+        self.user.save()
+        response = self.client.post(
+            reverse("login"), {"login": "player", "password": STRONG_PASSWORD}, format="json"
+        )
+        self.assertEqual(response.json()["code"], "invalid_credentials")
+
+    def test_logout_ends_session(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(reverse("logout")).status_code, 204)
+        self.assertIsNone(self.client.get(reverse("me")).json()["user"])
+
+    def test_login_enforces_csrf(self):
+        strict = APIClient(enforce_csrf_checks=True)
+        response = strict.post(
+            reverse("login"), {"login": "player", "password": STRONG_PASSWORD}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+
+class MeTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_anonymous_gets_null_user(self):
+        response = self.client.get(reverse("me"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["user"])
+
+    def test_update_language_and_timezone(self):
+        self.client.force_login(make_user("player"))
+        response = self.client.patch(
+            reverse("me"), {"language": "en", "timezone": "Asia/Aqtobe"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["user"]["language"], "en")
+        self.assertEqual(response.json()["user"]["timezone"], "Asia/Aqtobe")
+
+    def test_invalid_values_rejected(self):
+        self.client.force_login(make_user("player"))
+        response = self.client.patch(
+            reverse("me"), {"language": "de", "timezone": "Mars/Base"}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        fields = response.json()["fields"]
+        self.assertEqual(fields["language"], ["invalid_choice"])
+        self.assertEqual(fields["timezone"], ["invalid_timezone"])
+
+    def test_role_cannot_be_changed_through_profile(self):
+        user = make_user("player")
+        self.client.force_login(user)
+        self.client.patch(reverse("me"), {"role": "admin"}, format="json")
+        user.refresh_from_db()
+        self.assertEqual(user.role, User.Role.STUDENT)
+
+    def test_anonymous_cannot_patch(self):
+        response = self.client.patch(reverse("me"), {"language": "en"}, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "not_authenticated")
+
+
+class TeacherRequestTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.student = make_user("student")
+        self.admin = make_user("boss", role=User.Role.ADMIN)
+
+    def submit(self, user, message="I teach chess."):
+        self.client.force_login(user)
+        return self.client.post(reverse("my-teacher-request"), {"message": message}, format="json")
+
+    def test_student_submits_one_pending_request(self):
+        first = self.submit(self.student)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.json()["request"]["status"], "pending")
+        second = self.submit(self.student)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json()["code"], "request_already_pending")
+
+    def test_teacher_cannot_submit(self):
+        teacher = make_user("teach", role=User.Role.TEACHER)
+        response = self.submit(teacher)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "already_teacher")
+
+    def test_my_request_returns_latest(self):
+        self.client.force_login(self.student)
+        self.assertIsNone(self.client.get(reverse("my-teacher-request")).json()["request"])
+        self.submit(self.student)
+        latest = self.client.get(reverse("my-teacher-request")).json()["request"]
+        self.assertEqual(latest["status"], "pending")
+
+    def test_admin_approves_and_student_becomes_teacher(self):
+        request_id = self.submit(self.student).json()["request"]["id"]
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("admin-teacher-request-approve", args=[request_id]))
+        self.assertEqual(response.status_code, 200)
+        body = response.json()["request"]
+        self.assertEqual(body["status"], "approved")
+        self.assertEqual(body["reviewed_by"]["username"], "boss")
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.role, User.Role.TEACHER)
+
+    def test_admin_rejects_and_student_can_apply_again(self):
+        request_id = self.submit(self.student).json()["request"]["id"]
+        self.client.force_login(self.admin)
+        self.client.post(reverse("admin-teacher-request-reject", args=[request_id]))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.role, User.Role.STUDENT)
+        self.assertEqual(self.submit(self.student).status_code, 201)
+
+    def test_request_cannot_be_reviewed_twice(self):
+        request_id = self.submit(self.student).json()["request"]["id"]
+        self.client.force_login(self.admin)
+        self.client.post(reverse("admin-teacher-request-approve", args=[request_id]))
+        again = self.client.post(reverse("admin-teacher-request-reject", args=[request_id]))
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(again.json()["code"], "request_already_reviewed")
+
+    def test_non_admins_cannot_list_or_review(self):
+        request_id = self.submit(self.student).json()["request"]["id"]
+        for user in (self.student, make_user("teach", role=User.Role.TEACHER)):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(reverse("admin-teacher-requests")).status_code, 403)
+            approve = self.client.post(reverse("admin-teacher-request-approve", args=[request_id]))
+            self.assertEqual(approve.status_code, 403)
+            self.assertEqual(approve.json()["code"], "permission_denied")
+
+    def test_admin_list_filters_by_status(self):
+        self.submit(self.student)
+        self.client.force_login(self.admin)
+        pending = self.client.get(reverse("admin-teacher-requests"), {"status": "pending"}).json()
+        self.assertEqual(len(pending), 1)
+        approved = self.client.get(reverse("admin-teacher-requests"), {"status": "approved"}).json()
+        self.assertEqual(approved, [])
+        bad = self.client.get(reverse("admin-teacher-requests"), {"status": "weird"})
+        self.assertEqual(bad.status_code, 400)
+
+    def test_unknown_request_returns_404(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("admin-teacher-request-approve", args=[999]))
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "not_found")
+
+
+class SuperuserAndSeedTests(TestCase):
+    def test_superuser_is_platform_admin(self):
+        user = User.objects.create_superuser("root", "root@example.com", STRONG_PASSWORD)
+        self.assertEqual(user.role, User.Role.ADMIN)
+
+    def test_seed_is_idempotent(self):
+        call_command("seed_demo", stdout=StringIO())
+        call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(User.objects.filter(role=User.Role.ADMIN).count(), 1)
+        self.assertEqual(User.objects.filter(role=User.Role.TEACHER).count(), 1)
+        self.assertEqual(
+            TeacherRequest.objects.filter(status=TeacherRequest.Status.PENDING).count(), 1
+        )

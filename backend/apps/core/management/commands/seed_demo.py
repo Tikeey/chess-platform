@@ -1,0 +1,56 @@
+"""Create demo data for local development and the exam demo.
+
+    docker compose exec backend python manage.py seed_demo
+
+Safe to run many times: existing demo users are updated, not duplicated.
+These accounts are for the local demo only; never use them on a public server.
+More data (classes, puzzles, rating history) is added as features land.
+"""
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from apps.accounts.models import TeacherRequest, User
+
+DEMO_USERS = [
+    # username, email, role, language, password
+    ("admin", "admin@demo.local", User.Role.ADMIN, "en", "demo-admin-2026"),
+    ("teacher", "teacher@demo.local", User.Role.TEACHER, "ru", "demo-teacher-2026"),
+    ("aigerim", "aigerim@demo.local", User.Role.STUDENT, "kk", "demo-student-2026"),
+    ("dmitry", "dmitry@demo.local", User.Role.STUDENT, "ru", "demo-student-2026"),
+    ("alex", "alex@demo.local", User.Role.STUDENT, "en", "demo-student-2026"),
+]
+
+# One student with a pending teacher request, to demo the admin review flow.
+PENDING_TEACHER_REQUEST = ("dmitry", "I coach the chess club at my school and want to run a class.")
+
+
+class Command(BaseCommand):
+    help = "Create or refresh demo data (users for every role)."
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        for username, email, role, language, password in DEMO_USERS:
+            user, created = User.objects.update_or_create(
+                username=username,
+                defaults={
+                    "email": email,
+                    "role": role,
+                    "language": language,
+                    # Django admin (internal fallback) is open to the platform admin only.
+                    "is_staff": role == User.Role.ADMIN,
+                    "is_superuser": role == User.Role.ADMIN,
+                },
+            )
+            user.set_password(password)
+            user.save()
+            self.stdout.write(f"{'created' if created else 'updated'} {role}: {username}")
+
+        username, message = PENDING_TEACHER_REQUEST
+        applicant = User.objects.get(username=username)
+        if not TeacherRequest.objects.filter(
+            user=applicant, status=TeacherRequest.Status.PENDING
+        ).exists():
+            TeacherRequest.objects.create(user=applicant, message=message)
+            self.stdout.write(f"created pending teacher request: {username}")
+
+        self.stdout.write(self.style.SUCCESS("Demo data is ready."))

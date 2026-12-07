@@ -1,0 +1,131 @@
+from django.contrib.auth import authenticate, login, logout
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
+from rest_framework.generics import ListAPIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from . import services
+from .models import TeacherRequest, User
+from .permissions import IsPlatformAdmin
+from .serializers import (
+    LoginSerializer,
+    ProfileUpdateSerializer,
+    RegisterSerializer,
+    TeacherRequestSerializer,
+    UserSerializer,
+)
+
+
+# DRF skips CSRF checks for anonymous requests; login and register must not.
+@method_decorator(csrf_protect, name="dispatch")
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        login(request, user)
+        return Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identifier = serializer.validated_data["login"].strip()
+
+        account = User.objects.filter(
+            Q(username__iexact=identifier) | Q(email__iexact=identifier)
+        ).first()
+        user = None
+        if account is not None:
+            user = authenticate(
+                request,
+                username=account.username,
+                password=serializer.validated_data["password"],
+            )
+        if user is None:
+            raise AuthenticationFailed(code="invalid_credentials")
+
+        login(request, user)
+        return Response({"user": UserSerializer(user).data})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LogoutView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    """GET is public so the SPA can ask "who am I?" without an error."""
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
+
+    def get(self, request):
+        user = request.user if request.user.is_authenticated else None
+        return Response({"user": UserSerializer(user).data if user else None})
+
+    def patch(self, request):
+        serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({"user": UserSerializer(request.user).data})
+
+
+class MyTeacherRequestView(APIView):
+    """The current user's latest teacher request, and submitting a new one."""
+
+    def get(self, request):
+        latest = TeacherRequest.objects.filter(user=request.user).first()
+        return Response({"request": TeacherRequestSerializer(latest).data if latest else None})
+
+    def post(self, request):
+        serializer = TeacherRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        created = services.submit_teacher_request(
+            request.user, serializer.validated_data.get("message", "")
+        )
+        return Response(
+            {"request": TeacherRequestSerializer(created).data}, status=status.HTTP_201_CREATED
+        )
+
+
+class AdminTeacherRequestListView(ListAPIView):
+    permission_classes = [IsPlatformAdmin]
+    serializer_class = TeacherRequestSerializer
+
+    def get_queryset(self):
+        queryset = TeacherRequest.objects.select_related("user", "reviewed_by")
+        wanted = self.request.query_params.get("status")
+        if wanted:
+            if wanted not in TeacherRequest.Status.values:
+                raise ValidationError({"status": ["invalid_choice"]})
+            queryset = queryset.filter(status=wanted)
+        return queryset
+
+
+class AdminTeacherRequestDecisionView(APIView):
+    permission_classes = [IsPlatformAdmin]
+    approve = True
+
+    def post(self, request, pk):
+        get_object_or_404(TeacherRequest, pk=pk)
+        reviewed = services.review_teacher_request(pk, request.user, approve=self.approve)
+        return Response({"request": TeacherRequestSerializer(reviewed).data})

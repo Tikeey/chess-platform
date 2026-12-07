@@ -63,9 +63,14 @@ export function AuthProvider({ children }) {
     [user],
   );
 
+  // The server returns the new rating after a rated puzzle; keep the top bar in sync.
+  const setRating = useCallback((rating) => {
+    setUser((current) => (current ? { ...current, rating } : current));
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading: user === undefined, login, register, logout, setLanguage }),
-    [user, login, register, logout, setLanguage],
+    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, setRating }),
+    [user, login, register, logout, setLanguage, setRating],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

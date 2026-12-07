@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { api } from "../api/client.js";
+import { describeError } from "../api/errors.js";
+import FormErrors from "../components/FormErrors.jsx";
+import Markdown from "../components/Markdown.jsx";
+
+export default function LessonPage() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [lesson, setLesson] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setLesson(null);
+    api(`/lessons/${id}/`).then(setLesson).catch(setError);
+  }, [id]);
+
+  async function remove() {
+    if (!window.confirm(t("lessons.deleteConfirm", { title: lesson.title }))) return;
+    try {
+      await api(`/lessons/${id}/`, { method: "DELETE" });
+      navigate(`/classes/${lesson.classroom.id}`);
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  const errors = error ? describeError(error, t).form : [];
+  if (!lesson) {
+    return (
+      <section>
+        <FormErrors messages={errors} />
+        {!error && <p className="muted">{t("common.loading")}</p>}
+      </section>
+    );
+  }
+
+  const solved = lesson.tasks.filter((task) => task.my_result === "solved").length;
+
+  return (
+    <article className="lesson">
+      <p className="muted">
+        <Link to={`/classes/${lesson.classroom.id}`}>← {lesson.classroom.title}</Link>
+      </p>
+      <div className="page-head">
+        <h1>{lesson.title}</h1>
+        {lesson.can_manage && (
+          <div className="actions">
+            <Link className="button ghost" to={`/lessons/${id}/edit`}>
+              {t("common.edit")}
+            </Link>
+            <button type="button" className="button danger" onClick={remove}>
+              {t("common.delete")}
+            </button>
+          </div>
+        )}
+      </div>
+      {lesson.level_no && <p className="muted">{t("lessons.level", { level: lesson.level_no })}</p>}
+      <FormErrors messages={errors} />
+
+      <Markdown>{lesson.content}</Markdown>
+
+      {lesson.tasks.length > 0 && (
+        <div className="card">
+          <h2>{t("lessons.practice")}</h2>
+          <p className="muted">{t("lessons.solvedOf", { solved, total: lesson.tasks.length })}</p>
+          <ol className="lesson-list">
+            {lesson.tasks.map((task) => (
+              <li key={task.id}>
+                <Link to={`/puzzles/${task.id}?lesson=${lesson.id}`}>{task.title}</Link>
+                <span className="muted small">
+                  {t("puzzles.ratingLabel")}: {task.difficulty}
+                </span>
+                {task.my_result === "solved" && (
+                  <span className="badge result-solved">{t("puzzles.result_solved")}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      <nav className="pager lesson-nav" aria-label={t("lessons.navigation")}>
+        {lesson.previous_id ? (
+          <Link className="button ghost small" to={`/lessons/${lesson.previous_id}`}>
+            ← {t("lessons.previous")}
+          </Link>
+        ) : (
+          <span />
+        )}
+        {lesson.next_id ? (
+          <Link className="button small" to={`/lessons/${lesson.next_id}`}>
+            {t("lessons.next")} →
+          </Link>
+        ) : (
+          <span />
+        )}
+      </nav>
+    </article>
+  );
+}

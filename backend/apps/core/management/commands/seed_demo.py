@@ -4,12 +4,15 @@
 
 Safe to run many times: existing demo users are updated, not duplicated.
 These accounts are for the local demo only; never use them on a public server.
-More data (classes, puzzles, rating history) is added as features land.
+Puzzles come from the bundled Lichess fixture (see import_puzzles).
+Classes and lessons come from apps/classes/seed.py. More data is added as features land.
 """
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.accounts.models import TeacherRequest, User
+from apps.classes.seed import seed_classes
 
 DEMO_USERS = [
     # username, email, role, language, password
@@ -25,7 +28,7 @@ PENDING_TEACHER_REQUEST = ("dmitry", "I coach the chess club at my school and wa
 
 
 class Command(BaseCommand):
-    help = "Create or refresh demo data (users for every role)."
+    help = "Create or refresh demo data (users, puzzles, classes and lessons)."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -52,5 +55,8 @@ class Command(BaseCommand):
         ).exists():
             TeacherRequest.objects.create(user=applicant, message=message)
             self.stdout.write(f"created pending teacher request: {username}")
+
+        call_command("import_puzzles", stdout=self.stdout, stderr=self.stderr)
+        seed_classes(self.stdout)
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))

@@ -104,6 +104,8 @@ export default function ProfilePage() {
           <dd>
             <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
           </dd>
+          <dt>{t("profile.rating")}</dt>
+          <dd>{user.rating}</dd>
           <dt>{t("language.label")}</dt>
           <dd>{languageLabel}</dd>
           <dt>{t("profile.memberSince")}</dt>

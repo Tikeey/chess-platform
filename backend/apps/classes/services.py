@@ -1,0 +1,208 @@
+"""Class rules (CLAUDE.md 4, 6.2): who sees and manages a class, joining and approval."""
+from django.db import IntegrityError, transaction
+from django.db.models import Max
+from django.utils import timezone
+from rest_framework.exceptions import NotFound, PermissionDenied
+
+from apps.accounts.models import User
+from apps.core.exceptions import Conflict
+from apps.puzzles.models import Attempt
+
+from .models import Classroom, Lesson, LessonTask, Membership, new_join_code
+
+
+def is_admin(user):
+    return user.role == User.Role.ADMIN
+
+
+def can_manage(user, classroom):
+    return classroom.owner_id == user.pk or is_admin(user)
+
+
+def membership_status(user, classroom):
+    if classroom.owner_id == user.pk:
+        return "owner"
+    membership = Membership.objects.filter(classroom=classroom, user=user).first()
+    return membership.status if membership else None
+
+
+def can_view(user, classroom):
+    """Public courses are open to everyone; a private class only to its people."""
+    if classroom.is_public or can_manage(user, classroom):
+        return True
+    return Membership.objects.filter(
+        classroom=classroom, user=user, status=Membership.Status.APPROVED
+    ).exists()
+
+
+def get_viewable(user, pk):
+    """The class, or 404 when it does not exist or the user may not see it (no leaks)."""
+    classroom = Classroom.objects.select_related("owner").filter(pk=pk).first()
+    if classroom is None or not can_view(user, classroom):
+        raise NotFound()
+    return classroom
+
+
+def get_manageable(user, pk):
+    classroom = get_viewable(user, pk)
+    if not can_manage(user, classroom):
+        raise PermissionDenied()
+    return classroom
+
+
+def _save_with_new_code(classroom):
+    # A code collision is practically impossible, but retry instead of failing.
+    for _ in range(5):
+        classroom.join_code = new_join_code()
+        try:
+            with transaction.atomic():
+                classroom.save()
+            return classroom
+        except IntegrityError:
+            continue
+    raise Conflict(code="join_code_unavailable")
+
+
+def create_classroom(user, **data):
+    if data["type"] == Classroom.Type.PUBLIC and not is_admin(user):
+        raise PermissionDenied(code="public_class_admin_only")
+    classroom = Classroom(owner=user, **data)
+    if classroom.is_public:
+        classroom.save()
+        return classroom
+    return _save_with_new_code(classroom)
+
+
+def regenerate_code(classroom):
+    if classroom.is_public:
+        raise Conflict(code="public_class_has_no_code")
+    return _save_with_new_code(classroom)
+
+
+@transaction.atomic
+def join_public(user, classroom):
+    if not classroom.is_public:
+        raise Conflict(code="join_code_required")
+    if classroom.owner_id == user.pk:
+        raise Conflict(code="already_owner")
+    Membership.objects.update_or_create(
+        classroom=classroom,
+        user=user,
+        defaults={"status": Membership.Status.APPROVED, "decided_at": timezone.now()},
+    )
+
+
+def find_by_code(code):
+    classroom = Classroom.objects.select_related("owner").filter(
+        join_code=code.strip().upper(), type=Classroom.Type.PRIVATE
+    ).first()
+    if classroom is None:
+        raise NotFound(code="join_code_invalid")
+    return classroom
+
+
+@transaction.atomic
+def request_join(user, classroom):
+    """A join request to a private class; the owner accepts or rejects it.
+
+    A rejected student may ask again (the owner sees the new request)."""
+    if classroom.owner_id == user.pk:
+        raise Conflict(code="already_owner")
+    membership = (
+        Membership.objects.select_for_update().filter(classroom=classroom, user=user).first()
+    )
+    if membership is None:
+        return Membership.objects.create(classroom=classroom, user=user)
+    if membership.status == Membership.Status.APPROVED:
+        raise Conflict(code="already_member")
+    if membership.status == Membership.Status.PENDING:
+        raise Conflict(code="join_request_pending")
+    membership.status = Membership.Status.PENDING
+    membership.decided_at = None
+    membership.save()
+    return membership
+
+
+def leave(user, classroom):
+    if classroom.owner_id == user.pk:
+        raise Conflict(code="owner_cannot_leave")
+    deleted, _ = Membership.objects.filter(classroom=classroom, user=user).delete()
+    if not deleted:
+        raise Conflict(code="not_a_member")
+
+
+def get_membership_for_manager(user, pk):
+    membership = (
+        Membership.objects.select_related("classroom", "user").filter(pk=pk).first()
+    )
+    if membership is None or not can_manage(user, membership.classroom):
+        raise NotFound()
+    return membership
+
+
+@transaction.atomic
+def decide(user, membership_id, approve):
+    membership = get_membership_for_manager(user, membership_id)
+    membership = Membership.objects.select_for_update().get(pk=membership.pk)
+    if membership.status != Membership.Status.PENDING:
+        raise Conflict(code="membership_not_pending")
+    membership.status = Membership.Status.APPROVED if approve else Membership.Status.REJECTED
+    membership.decided_at = timezone.now()
+    membership.save()
+    return membership
+
+
+# --- Lessons ---
+
+
+def get_lesson(user, pk, manage=False):
+    lesson = Lesson.objects.select_related("classroom").filter(pk=pk).first()
+    if lesson is None or not can_view(user, lesson.classroom):
+        raise NotFound()
+    if manage and not can_manage(user, lesson.classroom):
+        raise PermissionDenied()
+    return lesson
+
+
+def _set_tasks(lesson, tasks):
+    LessonTask.objects.filter(lesson=lesson).delete()
+    LessonTask.objects.bulk_create(
+        LessonTask(lesson=lesson, task=task, position=index) for index, task in enumerate(tasks)
+    )
+
+
+@transaction.atomic
+def save_lesson(classroom, data, lesson=None):
+    tasks = data.pop("tasks", None)
+    if not classroom.is_public:
+        data["level_no"] = None  # levels exist only in public courses
+    if lesson is None:
+        if data.get("position") is None:
+            last = classroom.lessons.aggregate(last=Max("position"))["last"]
+            data["position"] = 0 if last is None else last + 1
+        lesson = Lesson.objects.create(classroom=classroom, **data)
+    else:
+        for name, value in data.items():
+            setattr(lesson, name, value)
+        lesson.save()
+    if tasks is not None:
+        _set_tasks(lesson, tasks)
+    return lesson
+
+
+def solved_task_ids(user, task_ids):
+    return set(
+        Attempt.objects.filter(
+            user=user, task_id__in=task_ids, status=Attempt.Status.SOLVED
+        ).values_list("task_id", flat=True)
+    )
+
+
+def lesson_progress(user, lessons):
+    """{lesson_id: True/False} for lessons with puzzles: done = every puzzle solved once."""
+    links = LessonTask.objects.filter(lesson__in=lessons).values_list("lesson_id", "task_id")
+    by_lesson = {}
+    for lesson_id, task_id in links:
+        by_lesson.setdefault(lesson_id, set()).add(task_id)
+    solved = solved_task_ids(user, {task for tasks in by_lesson.values() for task in tasks})
+    return {lesson_id: tasks <= solved for lesson_id, tasks in by_lesson.items()}

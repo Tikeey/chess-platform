@@ -31,6 +31,9 @@ INSTALLED_APPS = [
     "rest_framework",
     "apps.accounts",
     "apps.core",
+    "apps.rating",
+    "apps.puzzles",
+    "apps.classes",
 ]
 
 MIDDLEWARE = [
@@ -113,3 +116,8 @@ REST_FRAMEWORK = {
     ],
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
 }
+
+# --- Domain constants (CLAUDE.md section 6). Tune here, not in the code. ---
+RATING_START = 1500  # every new user starts here (6.1)
+RATING_K = 32  # Elo K-factor for rated puzzle attempts (6.4)
+PUZZLE_NEXT_POOL = 10  # "next puzzle" picks at random among this many closest by rating

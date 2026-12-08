@@ -13,7 +13,8 @@
     "teacherRequests": "Teacher requests",
     "puzzles": "Puzzles",
     "classes": "Classes",
-    "assignments": "Assignments"
+    "assignments": "Assignments",
+    "leaderboard": "Leaderboard"
   },
   "common": {
     "loading": "Loading…",
@@ -334,7 +335,8 @@
     "tabs": {
       "lessons": "Lessons",
       "members": "Students",
-      "assignments": "Assignments"
+      "assignments": "Assignments",
+      "leaderboard": "Leaderboard"
     },
     "memberStatus": {
       "pending": "Requests",
@@ -428,5 +430,22 @@
     "description": "Instructions",
     "descriptionHint": "Optional. Markdown is supported.",
     "submit": "Give the assignment"
+  },
+  "leaderboard": {
+    "title": "Class leaderboard",
+    "intro": "Classes are compared by the average rating of their active members: students who solved at least one rated puzzle in the last {{days}} days. That way a big class does not win just because it is big.",
+    "classIntro": "Members ranked by their rating. Active: at least one rated puzzle in the last {{days}} days.",
+    "classPoints": "Points in this class ({{days}} days)",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "noMembers": "No students in this class yet.",
+    "noClasses": "No classes yet.",
+    "class": "Class",
+    "teacher": "Teacher",
+    "activeMembers": "Active / members",
+    "average": "Average rating",
+    "noActive": "no active members",
+    "mine": "my class"
   }
 }

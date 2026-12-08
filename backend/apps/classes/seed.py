@@ -126,7 +126,16 @@ PRIVATE_MEMBERS = {
     "dmitry": Membership.Status.APPROVED,
     "alex": Membership.Status.PENDING,
 }
-PUBLIC_MEMBERS = ["aigerim", "dmitry"]  # join the first public course
+# A second private class of the same teacher, for the class comparison.
+PRIVATE_CLASS_B = (
+    "teacher",
+    "Chess club: group B",
+    "Evening group for older students.",
+    "GROUPB26",
+    {"arman": Membership.Status.APPROVED, "lena": Membership.Status.APPROVED, "nurlan": Membership.Status.APPROVED},
+)
+# public course index -> students who joined it
+PUBLIC_MEMBERS = {0: ["aigerim", "dmitry", "sofia"], 1: ["sofia", "nurlan"]}
 
 TASKS_PER_LESSON = 3
 
@@ -178,8 +187,9 @@ def seed_classes(stdout):
         courses.append(course)
         stdout.write(f"public course: {title}")
 
-    for username in PUBLIC_MEMBERS:
-        approve(courses[0], User.objects.get(username=username))
+    for index, usernames in PUBLIC_MEMBERS.items():
+        for username in usernames:
+            approve(courses[index], User.objects.get(username=username))
 
     owner_name, title, description, lessons = PRIVATE_CLASS
     group, created = Classroom.objects.get_or_create(
@@ -191,3 +201,13 @@ def seed_classes(stdout):
     for username, status in PRIVATE_MEMBERS.items():
         approve(group, User.objects.get(username=username), status)
     stdout.write(f"private class: {title} (join code {group.join_code})")
+
+    owner_name, title, description, code, members = PRIVATE_CLASS_B
+    group_b, _ = Classroom.objects.get_or_create(
+        title=title,
+        owner=User.objects.get(username=owner_name),
+        defaults={"description": description, "type": Classroom.Type.PRIVATE, "join_code": code},
+    )
+    for username, status in members.items():
+        approve(group_b, User.objects.get(username=username), status)
+    stdout.write(f"private class: {title} (join code {group_b.join_code})")

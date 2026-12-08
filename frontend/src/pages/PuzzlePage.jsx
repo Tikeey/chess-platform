@@ -45,13 +45,17 @@ export default function PuzzlePage() {
     setFeedback(null);
     setLastMove(null);
     try {
-      const data = await api(`/puzzles/${id}/attempts/`, { method: "POST" });
+      // Where the puzzle was opened from tags the attempt with that class (6.4).
+      const data = await api(`/puzzles/${id}/attempts/`, {
+        method: "POST",
+        body: { lesson: lessonId, assignment: assignmentId },
+      });
       setAttempt(data);
       setFen(data.fen);
     } catch (err) {
       setError(err);
     }
-  }, [id]);
+  }, [id, lessonId, assignmentId]);
 
   useEffect(() => {
     loadTask()

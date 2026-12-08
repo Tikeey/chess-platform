@@ -70,6 +70,15 @@ class Attempt(models.Model):
     # Number of solution moves already played (student moves and opponent replies).
     ply = models.PositiveSmallIntegerField(default=0)
     is_rated = models.BooleanField()
+    # The class the puzzle was opened from (a lesson or an assignment the student is a
+    # member of). Copied to the rating event, so class leaderboards can show class points.
+    classroom = models.ForeignKey(
+        "classes.Classroom",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attempts",
+    )
     rating_delta = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

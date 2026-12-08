@@ -11,6 +11,7 @@ import ClassPage from "./pages/ClassPage.jsx";
 import ClassesPage from "./pages/ClassesPage.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import JoinPage from "./pages/JoinPage.jsx";
+import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import LessonFormPage from "./pages/LessonFormPage.jsx";
 import LessonPage from "./pages/LessonPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="join/:code" element={<JoinPage />} />
           <Route path="lessons/:id" element={<LessonPage />} />
           <Route path="assignments" element={<AssignmentsPage />} />
+          <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="assignments/:id" element={<AssignmentPage />} />
           {/* The API decides who may edit a class or lesson; these pages show its errors. */}
           <Route path="classes/:id/edit" element={<ClassFormPage />} />

@@ -32,6 +32,7 @@ export default function Layout() {
           {user && <NavLink to="/classes">{t("nav.classes")}</NavLink>}
           {user && <NavLink to="/assignments">{t("nav.assignments")}</NavLink>}
           {user && <NavLink to="/puzzles">{t("nav.puzzles")}</NavLink>}
+          {user && <NavLink to="/leaderboard">{t("nav.leaderboard")}</NavLink>}
           {user && <NavLink to="/profile">{t("nav.profile")}</NavLink>}
           {user?.role === "admin" && (
             <NavLink to="/admin/teacher-requests">{t("nav.teacherRequests")}</NavLink>

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Count
 from rest_framework import status
 from rest_framework.generics import ListCreateAPIView
@@ -7,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsTeacherOrAdmin
 
-from . import services
+from . import leaderboard, services
 from .models import Classroom, Membership
 from .serializers import (
     ClassroomSerializer,
@@ -137,6 +138,31 @@ class MembershipDetailView(APIView):
     def delete(self, request, pk):
         services.get_membership_for_manager(request.user, pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ClassLeaderboardView(APIView):
+    """Approved members of one class ranked by global rating, for anyone who can see the class."""
+
+    def get(self, request, pk):
+        classroom = services.get_viewable(request.user, pk)
+        return Response(
+            {
+                "active_days": settings.ACTIVE_MEMBER_DAYS,
+                "members": leaderboard.class_leaderboard(classroom),
+            }
+        )
+
+
+class ClassRankingView(APIView):
+    """All classes compared by the average rating of their active members."""
+
+    def get(self, request):
+        return Response(
+            {
+                "active_days": settings.ACTIVE_MEMBER_DAYS,
+                "classes": leaderboard.class_ranking(request.user),
+            }
+        )
 
 
 class LessonListView(APIView):

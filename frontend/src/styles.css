@@ -873,3 +873,18 @@ textarea:focus-visible {
 .results-table .center {
   text-align: center;
 }
+
+/* Leaderboards */
+
+.leaderboard .center {
+  text-align: center;
+}
+
+.leaderboard .rank {
+  width: 48px;
+  font-weight: 600;
+}
+
+.leaderboard tr.is-me td {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}

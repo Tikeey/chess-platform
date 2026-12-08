@@ -5,7 +5,7 @@ from django.db import models
 class RatingEvent(models.Model):
     """Append-only ledger of rating changes, so a rating can be audited and recomputed.
 
-    A class tag (6.4) is added with the classes feature.
+    `classroom` is the optional class tag (6.4): the class the puzzle was solved in.
     """
 
     class Reason(models.TextChoices):
@@ -25,6 +25,13 @@ class RatingEvent(models.Model):
         null=True,
         blank=True,
         related_name="rating_event",
+    )
+    classroom = models.ForeignKey(
+        "classes.Classroom",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rating_events",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

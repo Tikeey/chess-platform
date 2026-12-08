@@ -105,7 +105,13 @@ class NextTaskView(APIView):
 class StartAttemptView(APIView):
     def post(self, request, pk):
         task = get_object_or_404(Task, pk=pk)
-        attempt = services.start_attempt(request.user, task)
+        # Imported here: the classes app already depends on puzzles.
+        from apps.classes.services import context_class
+
+        classroom = context_class(
+            request.user, task, request.data.get("lesson"), request.data.get("assignment")
+        )
+        attempt = services.start_attempt(request.user, task, classroom)
         return Response(AttemptSerializer(attempt).data)
 
 

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { AssignmentList } from "../components/AssignmentParts.jsx";
+import ClassLeaderboard from "../components/ClassLeaderboard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import { formatDateTime } from "../utils/format.js";
 
@@ -274,7 +275,12 @@ export default function ClassPage() {
   }
 
   const member = classroom.my_status === "approved";
-  const tabs = ["lessons", ...(isPrivate ? ["assignments"] : []), ...(classroom.can_manage ? ["members"] : [])];
+  const tabs = [
+    "lessons",
+    ...(isPrivate ? ["assignments"] : []),
+    "leaderboard",
+    ...(classroom.can_manage ? ["members"] : []),
+  ];
 
   return (
     <section>
@@ -367,6 +373,7 @@ export default function ClassPage() {
           {assignments?.length > 0 && <AssignmentList assignments={assignments} />}
         </>
       )}
+      {tab === "leaderboard" && <ClassLeaderboard classId={id} />}
       {tab === "members" && classroom.can_manage && (
         <Members classroom={classroom} onChanged={() => api(`/classes/${id}/`).then(setClassroom)} />
       )}

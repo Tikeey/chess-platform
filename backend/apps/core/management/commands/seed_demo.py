@@ -14,6 +14,7 @@ from django.db import transaction
 from apps.accounts.models import TeacherRequest, User
 from apps.assignments.seed import seed_assignments
 from apps.classes.seed import seed_classes
+from apps.classes.seed_rating import seed_rating_history
 
 DEMO_USERS = [
     # username, email, role, language, password
@@ -22,6 +23,11 @@ DEMO_USERS = [
     ("aigerim", "aigerim@demo.local", User.Role.STUDENT, "kk", "demo-student-2026"),
     ("dmitry", "dmitry@demo.local", User.Role.STUDENT, "ru", "demo-student-2026"),
     ("alex", "alex@demo.local", User.Role.STUDENT, "en", "demo-student-2026"),
+    # More students, so class leaderboards and the class comparison have data.
+    ("sofia", "sofia@demo.local", User.Role.STUDENT, "en", "demo-student-2026"),
+    ("nurlan", "nurlan@demo.local", User.Role.STUDENT, "kk", "demo-student-2026"),
+    ("arman", "arman@demo.local", User.Role.STUDENT, "kk", "demo-student-2026"),
+    ("lena", "lena@demo.local", User.Role.STUDENT, "ru", "demo-student-2026"),
 ]
 
 # One student with a pending teacher request, to demo the admin review flow.
@@ -60,5 +66,6 @@ class Command(BaseCommand):
         call_command("import_puzzles", stdout=self.stdout, stderr=self.stderr)
         seed_classes(self.stdout)
         seed_assignments(self.stdout)
+        seed_rating_history(self.stdout)
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))

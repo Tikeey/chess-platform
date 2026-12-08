@@ -18,12 +18,13 @@ from .models import Attempt, Task
 
 
 @transaction.atomic
-def start_attempt(user, task):
+def start_attempt(user, task, classroom=None):
     """Resume the open attempt at this task, or start a new one.
 
     Resuming (instead of restarting) means reloading the page cannot undo a mistake
     or reset a rated attempt. Only the user's first attempt at a task is rated,
     and never an attempt at a puzzle the user created (they know the answer).
+    `classroom` tags a new attempt with the class it was opened from (6.4).
     """
     # Serialize concurrent starts by the same user.
     get_user_model().objects.select_for_update().filter(pk=user.pk).first()
@@ -36,7 +37,7 @@ def start_attempt(user, task):
         task.created_by_id != user.pk
         and not Attempt.objects.filter(user=user, task=task).exists()
     )
-    return Attempt.objects.create(user=user, task=task, is_rated=is_rated)
+    return Attempt.objects.create(user=user, task=task, is_rated=is_rated, classroom=classroom)
 
 
 def _finish(attempt, solved):
@@ -47,7 +48,13 @@ def _finish(attempt, solved):
         delta = elo.rating_delta(user.rating, attempt.task.difficulty, solved, settings.RATING_K)
         attempt.rating_delta = delta
         attempt.save()
-        apply_change(user.pk, delta, RatingEvent.Reason.PUZZLE, attempt=attempt)
+        apply_change(
+            user.pk,
+            delta,
+            RatingEvent.Reason.PUZZLE,
+            attempt=attempt,
+            classroom_id=attempt.classroom_id,
+        )
     else:
         attempt.save()
 

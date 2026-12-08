@@ -190,6 +190,29 @@ def save_lesson(classroom, data, lesson=None):
     return lesson
 
 
+def context_class(user, task, lesson_id=None, assignment_id=None):
+    """The class a puzzle was opened from, for the class tag on rating events (6.4).
+
+    Only a lesson or assignment that contains the puzzle counts, and only when the user
+    is an approved member of its class; anything else (or a bad id) means no tag."""
+    from apps.assignments.models import Assignment  # assignments depends on classes
+
+    classroom = None
+    if _is_id(lesson_id):
+        lesson = Lesson.objects.filter(pk=lesson_id, lesson_tasks__task=task).first()
+        classroom = lesson and lesson.classroom
+    elif _is_id(assignment_id):
+        assignment = Assignment.objects.filter(pk=assignment_id, assignment_tasks__task=task).first()
+        classroom = assignment and assignment.classroom
+    if classroom and membership_status(user, classroom) == Membership.Status.APPROVED:
+        return classroom
+    return None
+
+
+def _is_id(value):
+    return str(value or "").isdigit()
+
+
 def solved_task_ids(user, task_ids):
     return set(
         Attempt.objects.filter(

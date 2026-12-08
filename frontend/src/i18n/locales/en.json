@@ -12,7 +12,8 @@
     "profile": "Profile",
     "teacherRequests": "Teacher requests",
     "puzzles": "Puzzles",
-    "classes": "Classes"
+    "classes": "Classes",
+    "assignments": "Assignments"
   },
   "common": {
     "loading": "Loading…",
@@ -143,7 +144,11 @@
     "not_a_member": "You are not in this class.",
     "membership_not_pending": "This request has already been answered.",
     "type_cannot_change": "The class type cannot be changed.",
-    "unknown_task": "One of the puzzles does not exist."
+    "unknown_task": "One of the puzzles does not exist.",
+    "assignments_private_only": "Assignments can be given only in private classes.",
+    "due_in_past": "The due date must be in the future.",
+    "assignment_needs_tasks": "Add at least one puzzle.",
+    "too_many_tasks": "Too many puzzles: at most 20."
   },
   "notFound": {
     "title": "Page not found",
@@ -328,7 +333,8 @@
     "regenerateConfirm": "Create a new code? The old code and link will stop working.",
     "tabs": {
       "lessons": "Lessons",
-      "members": "Students"
+      "members": "Students",
+      "assignments": "Assignments"
     },
     "memberStatus": {
       "pending": "Requests",
@@ -381,5 +387,46 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "submit": "Create lesson"
+  },
+  "assignments": {
+    "title": "Assignments",
+    "upcoming": "Open",
+    "past": "Past due date",
+    "noneMine": "No assignments yet. Your teachers' assignments will appear here.",
+    "empty": "No assignments in this class yet.",
+    "add": "New assignment",
+    "due": "Due {{date}}",
+    "overdue": "Overdue",
+    "done": "Done",
+    "doneLate": "Done, partly after the due date",
+    "doneText": "All puzzles solved. Well done!",
+    "solvedOf": "Solved {{solved}} of {{total}}",
+    "studentsDone": "Students finished: {{done}} of {{total}}",
+    "puzzles": "Puzzles",
+    "results": "Results",
+    "solved": "Solved",
+    "noStudents": "No students in this class yet.",
+    "legend": "✓ solved on the first try · dashed ✓ solved after retries · ✗ failed · … started · ! solved after the due date · — not started",
+    "deleteConfirm": "Delete the assignment \"{{title}}\"? Students' attempts and ratings stay.",
+    "backToAssignment": "Back to the assignment",
+    "result": {
+      "not_started": "Not started",
+      "solved": "Solved on the first try",
+      "solved_retry": "Solved after retries",
+      "failed": "Failed",
+      "in_progress": "Started",
+      "late": "Late",
+      "done": "Done"
+    }
+  },
+  "assignmentForm": {
+    "title": "New assignment",
+    "editTitle": "Edit assignment",
+    "name": "Title",
+    "dueAt": "Due date",
+    "dueAtHint": "In your local time. Students can still submit after it, but their work is marked as late.",
+    "description": "Instructions",
+    "descriptionHint": "Optional. Markdown is supported.",
+    "submit": "Give the assignment"
   }
 }

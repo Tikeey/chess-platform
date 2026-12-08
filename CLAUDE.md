@@ -56,7 +56,7 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-08. Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-08 (assignments added). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
@@ -65,16 +65,16 @@ Last updated: 2026-12-08. Two people (each with their own Claude Code session) w
 - 3 Private class (code / link, accept or reject): done; QR is not built (optional)
 - 4 Public course (levels, ordered lessons, puzzles after each lesson, progress): done
 - 5 Puzzle on the interactive board with server-side check: done
+- 6 Assignments with due dates, per-student results table for the teacher: done
 - 7 Rating: global Elo rating and ledger done; class leaderboard and class-to-class comparison not built
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
 **Next, in order (stage plan above):**
-1. Assignments with due dates and per-student results for the teacher (demo item 6): `Assignment`, `AssignmentTask`, `Attempt.assignment` (section 10)
-2. Class leaderboard and class-to-class comparison (6.4), plus the class tag on `RatingEvent`
-3. Onboarding: questionnaire + 3 test puzzles → initial rating and level (6.1)
-4. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
-5. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
-6. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+1. Class leaderboard and class-to-class comparison (6.4), plus the class tag on `RatingEvent`
+2. Onboarding: questionnaire + 3 test puzzles → initial rating and level (6.1)
+3. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
+4. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
+5. Stub: `access_tier` and a mock "upgrade" flow (6.9)
 
 **Known gaps and to-dos:**
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
@@ -170,6 +170,12 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 - Created by a teacher. Students join by **code, link or QR code**.
 - A join creates a **pending request**. The teacher (class creator) can **accept or reject** it.
 - Teams-like features: announcements/feed, materials (files, links), **lessons (lectures)**, assignments with due dates, results per student.
+
+**Assignments** (decided 2026-12-08)
+- Only in **private** classes; the class owner (or an admin) creates, edits and deletes them. Up to 20 puzzles each, a title, optional Markdown instructions and a due date.
+- A puzzle counts as done if the student solved it **at any time**, even before the assignment was given (no re-solving; rating is still only for the first attempt, 6.3).
+- Work after the due date is **still accepted** and marked as **late** (the first success came after `due_at`).
+- The teacher sees a table: approved students × puzzles; each cell is not started / started / failed / solved on the first try / solved after retries, plus a late mark.
 
 **Public class**
 - Open to anyone, no approval needed.
@@ -296,9 +302,9 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 | LessonTask | id (PK), position | lesson_id → Lesson, task_id → Task |
 | Material | id (PK), type (file/link), title, url_or_file | class_id → Class, lesson_id → Lesson (nullable), created_by → User |
 | Task | id (PK), title, difficulty, position_fen, solution_moves, themes, source (lichess/teacher), source_id, source_url | created_by → User (nullable for imported) |
-| Assignment | id (PK), title, due_at | class_id → Class, created_by → User |
-| AssignmentTask | id (PK) | assignment_id → Assignment, task_id → Task |
-| Attempt | id (PK), status (in_progress/solved/failed), ply, is_rated, rating_delta, created_at, finished_at | user_id → User, task_id → Task, assignment_id → Assignment (nullable) |
+| Assignment | id (PK), title, description, due_at, created_at | class_id → Class, created_by → User |
+| AssignmentTask | id (PK), position | assignment_id → Assignment, task_id → Task |
+| Attempt | id (PK), status (in_progress/solved/failed), ply, is_rated, rating_delta, created_at, finished_at | user_id → User, task_id → Task |
 | RatingEvent | id (PK), delta, rating_after, reason, created_at | user_id → User, class_id → Class (nullable), attempt_id → Attempt (nullable) |
 | ActivityDay | id (PK), date, solved_count | user_id → User (unique with date) |
 | Notification | id (PK), type, payload, is_read, created_at | user_id → User |
@@ -320,6 +326,7 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
   apps/puzzles/           Task + Attempt models, chess_logic.py (python-chess checks), import_puzzles
     fixtures/             lichess_puzzles.csv: 200 Lichess puzzles (CC0), ratings 600–2200
   apps/classes/           Classroom (= "Class"), Membership, Lesson, LessonTask; seed.py (demo courses)
+  apps/assignments/       Assignment, AssignmentTask; results per student (services.py); seed.py
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
@@ -385,6 +392,10 @@ Python is not installed on the host machine; run all backend commands inside the
 | `POST /api/memberships/<id>/approve/`, `/reject/`; `DELETE /api/memberships/<id>/` | owner, admin | decide a pending request; remove a member |
 | `GET/POST /api/classes/<id>/lessons/` | viewer / owner or admin | lessons with `done` progress / create (`title, content, level_no, task_ids`) |
 | `GET/PATCH/DELETE /api/lessons/<id>/` | viewer / owner or admin | lesson with its puzzles and previous/next ids |
+| `GET /api/assignments/` | logged in | assignments from classes I teach or am an approved member of, nearest due date first |
+| `GET/POST /api/classes/<id>/assignments/` | viewer / owner or admin | list / create (`title, description, due_at, task_ids`); public classes → 409 `assignments_private_only` |
+| `GET/PATCH/DELETE /api/assignments/<id>/` | viewer / owner or admin | assignment with puzzles; a student gets `my_progress` and a `result` per puzzle, the teacher gets `class_progress` |
+| `GET /api/assignments/<id>/results/` | owner, admin | the results table: one row per approved student, one cell per puzzle |
 
 ### Still to add
 - Extend `seed_demo` as features land: some rating history (classes, lessons and puzzles are seeded already).
@@ -457,4 +468,6 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-08 | Assignments: private classes only; a puzzle solved at any time (even before the assignment) counts; work after the due date is accepted and marked late (6.2). `Attempt.assignment` is not needed and was dropped from the data model: results are computed from the student's attempts at the assignment's puzzles |
+| 2026-12-08 | Demo seed: dmitry is also an approved member of the private class, so the results table has two students; the seed adds an open and an overdue assignment |
 | 2026-12-07 | Lessons: no forced order (all lessons open), progress = lessons whose puzzles were all solved at least once; up to 20 puzzles per lesson; diagrams are drawn with White at the bottom. Not built yet: QR codes, materials (files), announcements, the class tag on rating events |

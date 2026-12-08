@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.rating",
     "apps.puzzles",
     "apps.classes",
+    "apps.assignments",
 ]
 
 MIDDLEWARE = [

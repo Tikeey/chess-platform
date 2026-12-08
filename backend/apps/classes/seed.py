@@ -121,20 +121,24 @@ PRIVATE_CLASS = (
 )
 
 # username -> membership status in the private class
-PRIVATE_MEMBERS = {"aigerim": Membership.Status.APPROVED, "alex": Membership.Status.PENDING}
+PRIVATE_MEMBERS = {
+    "aigerim": Membership.Status.APPROVED,
+    "dmitry": Membership.Status.APPROVED,
+    "alex": Membership.Status.PENDING,
+}
 PUBLIC_MEMBERS = ["aigerim", "dmitry"]  # join the first public course
 
 TASKS_PER_LESSON = 3
 
 
-def pick_tasks(theme, min_rating, max_rating):
+def pick_tasks(theme, min_rating, max_rating, count=TASKS_PER_LESSON):
     return list(
         Task.objects.filter(
             source=Task.Source.LICHESS,
             themes__contains=theme,
             difficulty__gte=min_rating,
             difficulty__lte=max_rating,
-        ).order_by("difficulty", "id")[:TASKS_PER_LESSON]
+        ).order_by("difficulty", "id")[:count]
     )
 
 

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { AssignmentList } from "../components/AssignmentParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import { formatDateTime } from "../utils/format.js";
 
@@ -214,6 +215,7 @@ export default function ClassPage() {
   const navigate = useNavigate();
   const [classroom, setClassroom] = useState(null);
   const [lessons, setLessons] = useState(null);
+  const [assignments, setAssignments] = useState(null);
   const [tab, setTab] = useState("lessons");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -222,6 +224,12 @@ export default function ClassPage() {
     api(`/classes/${id}/`).then(setClassroom).catch(setError);
     api(`/classes/${id}/lessons/`).then(setLessons).catch(setError);
   }, [id]);
+
+  // Assignments exist only in private classes; load them once the type is known.
+  const isPrivate = classroom?.type === "private";
+  useEffect(() => {
+    if (isPrivate) api(`/classes/${id}/assignments/`).then(setAssignments).catch(setError);
+  }, [id, isPrivate]);
 
   async function run(action) {
     setBusy(true);
@@ -266,6 +274,7 @@ export default function ClassPage() {
   }
 
   const member = classroom.my_status === "approved";
+  const tabs = ["lessons", ...(isPrivate ? ["assignments"] : []), ...(classroom.can_manage ? ["members"] : [])];
 
   return (
     <section>
@@ -314,9 +323,9 @@ export default function ClassPage() {
         <InviteBox classroom={classroom} onChange={setClassroom} onError={setError} />
       )}
 
-      {classroom.can_manage && (
+      {tabs.length > 1 && (
         <div className="tabs" role="tablist">
-          {["lessons", "members"].map((value) => (
+          {tabs.map((value) => (
             <button
               key={value}
               type="button"
@@ -333,7 +342,7 @@ export default function ClassPage() {
 
       {tab === "lessons" && (
         <>
-          {!classroom.can_manage && <h2>{t("classes.tabs.lessons")}</h2>}
+          {tabs.length === 1 && <h2>{t("classes.tabs.lessons")}</h2>}
           {classroom.can_manage && (
             <div className="actions">
               <Link className="button small" to={`/classes/${id}/lessons/new`}>
@@ -342,6 +351,20 @@ export default function ClassPage() {
             </div>
           )}
           {lessons ? <LessonList classroom={classroom} lessons={lessons} /> : <p className="muted">{t("common.loading")}</p>}
+        </>
+      )}
+      {tab === "assignments" && isPrivate && (
+        <>
+          {classroom.can_manage && (
+            <div className="actions">
+              <Link className="button small" to={`/classes/${id}/assignments/new`}>
+                {t("assignments.add")}
+              </Link>
+            </div>
+          )}
+          {assignments === null && <p className="muted">{t("common.loading")}</p>}
+          {assignments?.length === 0 && <p className="muted">{t("assignments.empty")}</p>}
+          {assignments?.length > 0 && <AssignmentList assignments={assignments} />}
         </>
       )}
       {tab === "members" && classroom.can_manage && (

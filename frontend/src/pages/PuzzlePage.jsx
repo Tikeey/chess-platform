@@ -24,6 +24,7 @@ export default function PuzzlePage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const lessonId = searchParams.get("lesson"); // opened from a lesson: link back to it
+  const assignmentId = searchParams.get("assignment"); // or from an assignment
   const { t } = useTranslation();
   const { setRating } = useAuth();
   const next = useNextPuzzle();
@@ -122,6 +123,8 @@ export default function PuzzlePage() {
         <p className="muted">
           {lessonId ? (
             <Link to={`/lessons/${lessonId}`}>← {t("lessons.backToLesson")}</Link>
+          ) : assignmentId ? (
+            <Link to={`/assignments/${assignmentId}`}>← {t("assignments.backToAssignment")}</Link>
           ) : (
             <Link to="/puzzles">← {t("puzzles.backToList")}</Link>
           )}

@@ -5,13 +5,14 @@
 Safe to run many times: existing demo users are updated, not duplicated.
 These accounts are for the local demo only; never use them on a public server.
 Puzzles come from the bundled Lichess fixture (see import_puzzles).
-Classes and lessons come from apps/classes/seed.py. More data is added as features land.
+Classes and lessons come from apps/classes/seed.py, assignments from apps/assignments/seed.py. More data is added as features land.
 """
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.accounts.models import TeacherRequest, User
+from apps.assignments.seed import seed_assignments
 from apps.classes.seed import seed_classes
 
 DEMO_USERS = [
@@ -58,5 +59,6 @@ class Command(BaseCommand):
 
         call_command("import_puzzles", stdout=self.stdout, stderr=self.stderr)
         seed_classes(self.stdout)
+        seed_assignments(self.stdout)
 
         self.stdout.write(self.style.SUCCESS("Demo data is ready."))

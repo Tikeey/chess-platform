@@ -9,6 +9,7 @@ This file is the single source of truth for the AI agent working on this project
 - The team is **two students plus you (the AI agent)**. The user will discuss project details with you directly, and one of your jobs is to **find and close the gaps** in this specification.
 - Section 13 (**Open Questions**) lists everything that is undecided. Before implementing anything that touches an open question, **stop and ask the user**. Offer 2–3 options with a recommendation, then record the answer in the Decision Log. Never silently invent behavior for an open question.
 - At the start of a session, check which open questions block the current task and ask about them first. Keep questions short and grouped.
+- Two students work in parallel, each with their own agent session. Read **Current status** in section 3 first; when a feature is finished, update it (branches, done, next) in the same commit.
 - If you notice a contradiction, a missing edge case, or a scope risk anywhere in this file, say so. Do not just comply.
 - Language: **chat with the user in Russian** unless they switch. **Code, comments, commit messages, docs and this file are in English.**
 - Do not choose or change the **tech stack** on your own (see section 9). Do not scaffold the project until the stack is confirmed.
@@ -52,6 +53,34 @@ This project is the final exam project for the course **Basics of Information Sy
 | Dec 17–18 | Search; admin panel |
 | Dec 19–20 | Full translation pass (ru / kk / en); slides and diagrams |
 | Dec 21 | Demo rehearsal, bug fixes, buffer |
+
+### Current status (update at the end of every work session)
+
+Last updated: 2026-12-08. Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+
+**Done (demo items from section 5):**
+- 1 Registration, login, roles, teacher request: done
+- 3 Private class (code / link, accept or reject): done; QR is not built (optional)
+- 4 Public course (levels, ordered lessons, puzzles after each lesson, progress): done
+- 5 Puzzle on the interactive board with server-side check: done
+- 7 Rating: global Elo rating and ledger done; class leaderboard and class-to-class comparison not built
+- Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
+
+**Next, in order (stage plan above):**
+1. Assignments with due dates and per-student results for the teacher (demo item 6): `Assignment`, `AssignmentTask`, `Attempt.assignment` (section 10)
+2. Class leaderboard and class-to-class comparison (6.4), plus the class tag on `RatingEvent`
+3. Onboarding: questionnaire + 3 test puzzles → initial rating and level (6.1)
+4. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
+5. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
+6. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+
+**Known gaps and to-dos:**
+- Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
+- Not built: QR codes, class materials (files), announcements, guest mode (Phase 2).
+- No CI; run the backend tests and `npm run check:i18n` before every commit.
+- After `seed_demo` everyone is logged out (it resets the demo passwords).
 
 ### Grading (40 points total)
 

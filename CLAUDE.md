@@ -56,17 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-07. Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-08. Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches** (each builds on the previous one; none is merged into `main` yet):
-
-| Branch | Contents | PR |
-|---|---|---|
-| `feature/scaffolding` | Docker Compose, Django + DRF, React + Vite, i18n skeleton | #1 → `main`, open |
-| `feature/auth` | registration, login, roles, teacher requests, admin review page | none yet |
-| `feature/puzzles` | puzzles + board, Elo rating + ledger, classes, join by code, lessons, seed data | none yet |
-
-Merge order: `feature/scaffolding`, then `feature/auth`, then `feature/puzzles`. Start new work from `feature/puzzles` (or from `main` once all three are merged).
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done

@@ -56,9 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-15 (onboarding, search, admin panel, premium stub). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-15 (all MVP features merged into main). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (PR #8, branched from onboarding), admin panel on `feature/admin-panel` (PR #9, branched from search), premium stub on `feature/premium-stub` (branched from the admin panel); merge them in that order. The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -81,6 +81,7 @@ Last updated: 2026-12-15 (onboarding, search, admin panel, premium stub). Two pe
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
 - Not built: QR codes, class materials (files), announcements, guest mode (Phase 2).
 - No CI; run the backend tests and `npm run check:i18n` before every commit.
+- After pulling new migrations: `docker compose exec backend python manage.py migrate`, then `seed_demo`.
 - After `seed_demo` everyone is logged out (it resets the demo passwords).
 
 ### Grading (40 points total)

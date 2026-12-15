@@ -17,6 +17,7 @@ import LessonPage from "./pages/LessonPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OnboardingPage from "./pages/OnboardingPage.jsx";
+import SearchPage from "./pages/SearchPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import PuzzleCreatePage from "./pages/PuzzleCreatePage.jsx";
 import PuzzlePage from "./pages/PuzzlePage.jsx";
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="lessons/:id" element={<LessonPage />} />
           <Route path="assignments" element={<AssignmentsPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="search" element={<SearchPage />} />
           <Route path="assignments/:id" element={<AssignmentPage />} />
           {/* The API decides who may edit a class or lesson; these pages show its errors. */}
           <Route path="classes/:id/edit" element={<ClassFormPage />} />

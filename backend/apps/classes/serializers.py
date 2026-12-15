@@ -72,13 +72,19 @@ class JoinPreviewSerializer(serializers.ModelSerializer):
 
     owner = UserNameSerializer(read_only=True)
     my_status = serializers.SerializerMethodField()
+    premium_required = serializers.SerializerMethodField()
 
     class Meta:
         model = Classroom
-        fields = ["id", "title", "description", "owner", "my_status"]
+        fields = ["id", "title", "description", "owner", "my_status", "premium_required"]
 
     def get_my_status(self, classroom):
         return services.membership_status(self.context["request"].user, classroom)
+
+    def get_premium_required(self, classroom):
+        from apps.accounts.services import needs_premium
+
+        return needs_premium(self.context["request"].user)
 
 
 class MembershipSerializer(serializers.ModelSerializer):

@@ -117,6 +117,12 @@ export default function ProfilePage() {
               </>
             )}
           </dd>
+          <dt>{t("premium.planLabel")}</dt>
+          <dd>
+            {t(`premium.plans.${user.access_tier}`)}
+            {" · "}
+            <Link to="/premium">{user.access_tier === "premium" ? t("premium.manage") : t("premium.upgradeShort")}</Link>
+          </dd>
           <dt>{t("language.label")}</dt>
           <dd>{languageLabel}</dd>
           <dt>{t("profile.memberSince")}</dt>

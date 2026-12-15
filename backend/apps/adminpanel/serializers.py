@@ -17,7 +17,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "email", "role", "language", "is_active", "rating", "level",
+            "id", "username", "email", "role", "language", "is_active", "access_tier", "rating", "level",
             "onboarding", "date_joined", "last_login", "owned_classes_count", "attempts_count",
         ]
         read_only_fields = fields
@@ -35,7 +35,7 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["username", "email", "role", "language", "is_active", "password"]
+        fields = ["username", "email", "role", "language", "is_active", "access_tier", "password"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

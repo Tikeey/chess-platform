@@ -56,9 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-15 (onboarding, search, admin panel). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-15 (onboarding, search, admin panel, premium stub). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (PR #8, branched from onboarding), admin panel on `feature/admin-panel` (branched from search); merge them in that order. The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (PR #8, branched from onboarding), admin panel on `feature/admin-panel` (PR #9, branched from search), premium stub on `feature/premium-stub` (branched from the admin panel); merge them in that order. The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -70,10 +70,12 @@ Last updated: 2026-12-15 (onboarding, search, admin panel). Two people (each wit
 - 7 Rating: global Elo rating and ledger, class leaderboard (tab on every class) and class-to-class comparison (`/leaderboard` page): done
 - Search over classes, puzzles and teachers (`/search`, box in the header): done
 - Admin panel (`/admin`): overview, users, classes, lessons, puzzles, teacher requests: done
+- Paid-part stub: Free / Premium plans with a demo upgrade (`/premium`); private classes need Premium to join: done
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
 **Next, in order (stage plan above):**
-1. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+1. Full translation pass (ru / kk / en) with the students' corrections
+2. 2026-12-18: re-check the frozen questions OQ-4, OQ-7, OQ-8 (reserve demo item 8: streak)
 
 **Known gaps and to-dos:**
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
@@ -254,6 +256,13 @@ The logic must be well thought out. Points to design and agree on before impleme
 - Implement only a simple flag (for example `access_tier: free | premium`) and a mock "upgrade" flow, so the business model can be shown in the demo.
 - Do not integrate any payment provider.
 
+**Decided 2026-12-15 (in code):**
+- `User.access_tier` (`free` / `premium`) and `premium_since`. Price shown: `PREMIUM_PRICE` = 4990 `PREMIUM_CURRENCY` = KZT per month (settings); nothing is charged.
+- What premium does: a **student** needs it to **ask to join a private class** (`403 premium_required`); the join page shows the class and a "Get Premium" button instead. Teachers and admins never need it; public courses are free for everyone.
+- Cancelling (back to Free) keeps the classes the student has already joined; only new requests need premium.
+- The "checkout" is one button "Get Premium (demo)" on `/premium` (no card fields); it switches the plan at once and returns to `?next=` (the join page). An admin can also switch the plan in the user form.
+- Demo seed: aigerim and dmitry (members of group A) are premium, the other students are free (show the upgrade on alex).
+
 ---
 
 ## 7. Search (decided, OQ-2)
@@ -316,12 +325,12 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
-| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, onboarding (pending/skipped/done), created_at | — |
+| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, onboarding (pending/skipped/done), access_tier (free/premium), premium_since, created_at | — |
 | OnboardingTest | id (PK), experience, goal, status, mistakes, initial_rating, level, started_at, finished_at | user_id → User (unique) |
 | OnboardingTask | id (PK), position | test_id → OnboardingTest, task_id → Task, attempt_id → Attempt (nullable) |
 | CharacterProfile | id (PK), xp, piece_level, streak_current, streak_best | user_id → User (unique) |
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
-| Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level, access_tier (not added yet, 6.9) | owner_id → User |
+| Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level | owner_id → User |
 | ClassMembership (model Membership) | id (PK), status (pending/approved/rejected), created_at, decided_at | class_id → Class, user_id → User |
 | Lesson | id (PK), title, content (Markdown), level_no (nullable, public courses only), position | class_id → Class |
 | LessonTask | id (PK), position | lesson_id → Lesson, task_id → Task |
@@ -405,6 +414,8 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET /api/onboarding/` | logged in | onboarding `status`, `can_start`, the test with per-puzzle results, `recommended` courses, fresh `user` |
 | `POST /api/onboarding/` | logged in | `{experience, goal}` → start the test (3 puzzles); 409 `onboarding_unavailable` if not allowed |
 | `POST /api/onboarding/skip/` | logged in | skip for now (only while `pending`) |
+| `GET /api/plan/` | logged in | `access_tier`, `premium_since`, `needs_premium_to_join`, `price`, `currency`, `user` (6.9 stub) |
+| `POST /api/plan/upgrade/`, `/api/plan/cancel/` | logged in | switch to Premium / Free at once, no payment; 409 `plan_unchanged` |
 | `GET/POST /api/teacher-requests/mine/` | logged in (POST: students) | latest own request / submit one |
 | `GET /api/admin/teacher-requests/?status=` | admin | list requests |
 | `GET /api/admin/stats/` | admin | counts for the overview |
@@ -423,7 +434,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `POST /api/classes/` | teacher, admin | create; `type: public` is admin-only (403 `public_class_admin_only`); private classes get a `join_code` |
 | `GET/PATCH/DELETE /api/classes/<id>/` | viewer / owner or admin | a private class is 404 for non-members; `join_code` only for managers; `type` cannot change |
 | `POST /api/classes/<id>/join/`, `/leave/` | logged in | join a public course at once; leave a class |
-| `GET/POST /api/join/<code>/` | logged in | preview a private class by code / send a join request (pending) |
+| `GET/POST /api/join/<code>/` | logged in | preview a private class by code (`premium_required` for free students) / send a join request (pending; free students get 403 `premium_required`) |
 | `POST /api/classes/<id>/regenerate-code/` | owner, admin | new join code; the old one stops working |
 | `GET /api/classes/<id>/members/?status=` | owner, admin | members and requests |
 | `POST /api/memberships/<id>/approve/`, `/reject/`; `DELETE /api/memberships/<id>/` | owner, admin | decide a pending request; remove a member |
@@ -508,6 +519,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-15 | Paid-part stub (6.9): access_tier on the user; premium needed by students to ask to join private classes; one-button demo checkout, cancelling keeps joined classes; aigerim and dmitry seeded as premium |
 | 2026-12-15 | Admin panel (8): users get full CRUD with self-protection and "owns classes" guards, rating not editable; classes and lessons reuse their own forms; puzzles lock position/solution after attempts and can be deleted only when unused |
 | 2026-12-15 | Search (7): one endpoint returns all three types; classes visible only to their people (approved members), teachers = role teacher with their visible classes; prefix matches first; min 2 characters, 20 items per type |
 | 2026-12-15 | Onboarding (6.1): skippable, can be taken later once and only before the first rated puzzle; questionnaire = experience + goal, used only for course recommendations; 3 random puzzles from 3 rating bands; existing and demo accounts are marked done |

@@ -18,6 +18,13 @@ class UserManager(DjangoUserManager):
         return super().create_superuser(username, email, password, **extra_fields)
 
 
+class AccessTier(models.TextChoices):
+    """Paid part is a stub (6.9): no real payment, just this flag and a demo upgrade."""
+
+    FREE = "free", "Free"
+    PREMIUM = "premium", "Premium"
+
+
 class OnboardingStatus(models.TextChoices):
     PENDING = "pending", "Not taken yet"
     SKIPPED = "skipped", "Skipped (can be taken later)"
@@ -50,11 +57,19 @@ class User(AbstractUser):
         max_length=16, choices=OnboardingStatus.choices, default=OnboardingStatus.PENDING
     )
 
+    # 6.9 stub: premium students may ask to join private classes.
+    access_tier = models.CharField(max_length=16, choices=AccessTier.choices, default=AccessTier.FREE)
+    premium_since = models.DateTimeField(null=True, blank=True)
+
     objects = UserManager()
 
     @property
     def level(self):
         return level_for(self.rating)
+
+    @property
+    def is_premium(self):
+        return self.access_tier == AccessTier.PREMIUM
 
     @property
     def is_teacher(self):

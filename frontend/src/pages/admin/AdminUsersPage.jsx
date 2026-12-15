@@ -57,6 +57,7 @@ export default function AdminUsersPage() {
                     <td>{user.email}</td>
                     <td>
                       <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
+                      {user.access_tier === "premium" && <span className="badge premium">{t("premium.plans.premium")}</span>}
                     </td>
                     <td>{user.rating}</td>
                     <td className="muted small">{formatDateTime(user.date_joined, i18n.language)}</td>

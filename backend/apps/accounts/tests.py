@@ -254,3 +254,60 @@ class SuperuserAndSeedTests(TestCase):
         self.assertEqual(
             TeacherRequest.objects.filter(status=TeacherRequest.Status.PENDING).count(), 1
         )
+
+
+class PremiumStubTests(TestCase):
+    """6.9: premium is a flag with a demo upgrade; it gates join requests to private classes."""
+
+    def setUp(self):
+        from apps.classes.models import Classroom
+        from apps.classes.tests import make_user
+
+        self.teacher = make_user("coach", "teacher")
+        self.student = make_user("kid", access_tier="free")
+        self.classroom = Classroom.objects.create(
+            title="Club", type="private", owner=self.teacher, join_code="ABCD2345"
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.student)
+
+    def test_free_student_sees_class_but_cannot_ask(self):
+        preview = self.client.get("/api/join/ABCD2345/").json()
+        self.assertTrue(preview["premium_required"])
+        response = self.client.post("/api/join/ABCD2345/")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "premium_required")
+
+    def test_upgrade_then_join(self):
+        data = self.client.post("/api/plan/upgrade/").json()
+        self.assertEqual(data["access_tier"], "premium")
+        self.assertIsNotNone(data["premium_since"])
+        self.assertEqual(data["user"]["access_tier"], "premium")
+        self.assertEqual(self.client.post("/api/join/ABCD2345/").status_code, 200)
+        self.assertEqual(self.client.post("/api/plan/upgrade/").json()["code"], "plan_unchanged")
+
+    def test_cancel_keeps_existing_classes(self):
+        from apps.classes.models import Membership
+
+        self.client.post("/api/plan/upgrade/")
+        self.client.post("/api/join/ABCD2345/")
+        Membership.objects.filter(user=self.student).update(status="approved")
+        data = self.client.post("/api/plan/cancel/").json()
+        self.assertEqual((data["access_tier"], data["premium_since"]), ("free", None))
+        self.assertEqual(self.client.get(f"/api/classes/{self.classroom.id}/").status_code, 200)
+
+    def test_staff_and_public_courses_need_no_premium(self):
+        from apps.classes.models import Classroom
+        from apps.classes.tests import make_user
+
+        other = make_user("coach2", "teacher", access_tier="free")
+        client = APIClient()
+        client.force_authenticate(other)
+        self.assertEqual(client.post("/api/join/ABCD2345/").status_code, 200)
+        course = Classroom.objects.create(title="Open", type="public", owner=self.teacher)
+        self.assertEqual(self.client.post(f"/api/classes/{course.id}/join/").status_code, 200)
+
+    def test_plan_shows_price(self):
+        data = self.client.get("/api/plan/").json()
+        self.assertEqual((data["access_tier"], data["currency"]), ("free", "KZT"))
+        self.assertTrue(data["needs_premium_to_join"])

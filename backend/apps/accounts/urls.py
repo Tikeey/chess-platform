@@ -7,6 +7,9 @@ urlpatterns = [
     path("auth/login/", views.LoginView.as_view(), name="login"),
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
     path("auth/me/", views.MeView.as_view(), name="me"),
+    path("plan/", views.PlanView.as_view(), name="plan"),
+    path("plan/upgrade/", views.PlanChangeView.as_view(tier="premium"), name="plan-upgrade"),
+    path("plan/cancel/", views.PlanChangeView.as_view(tier="free"), name="plan-cancel"),
     path("teacher-requests/mine/", views.MyTeacherRequestView.as_view(), name="my-teacher-request"),
     path(
         "admin/teacher-requests/",

@@ -9,7 +9,7 @@ import FormErrors from "../../components/FormErrors.jsx";
 import FormField from "../../components/FormField.jsx";
 import { formatDateTime } from "../../utils/format.js";
 
-const EMPTY = { username: "", email: "", role: "student", language: "ru", is_active: true, password: "" };
+const EMPTY = { username: "", email: "", role: "student", language: "ru", access_tier: "free", is_active: true, password: "" };
 const ROLES = ["student", "teacher", "admin"];
 const LANGUAGES = { ru: "Русский", kk: "Қазақша", en: "English" };
 
@@ -93,6 +93,16 @@ export default function AdminUserFormPage() {
             {Object.entries(LANGUAGES).map(([code, name]) => (
               <option key={code} value={code}>
                 {name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="access_tier">{t("premium.planLabel")}</label>
+          <select id="access_tier" value={form.access_tier} onChange={update("access_tier")}>
+            {["free", "premium"].map((tier) => (
+              <option key={tier} value={tier}>
+                {t(`premium.plans.${tier}`)}
               </option>
             ))}
           </select>

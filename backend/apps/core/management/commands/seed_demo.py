@@ -10,11 +10,16 @@ Classes and lessons come from apps/classes/seed.py, assignments from apps/assign
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
-from apps.accounts.models import OnboardingStatus, TeacherRequest, User
+from apps.accounts.models import AccessTier, OnboardingStatus, TeacherRequest, User
 from apps.assignments.seed import seed_assignments
 from apps.classes.seed import seed_classes
 from apps.classes.seed_rating import seed_rating_history
+
+# Paid-part stub (6.9): the two students of the private class "Chess club: group A"
+# are premium, so the demo can show both plans and an upgrade (e.g. on alex).
+PREMIUM_USERS = {"aigerim", "dmitry"}
 
 DEMO_USERS = [
     # username, email, role, language, password
@@ -51,6 +56,8 @@ class Command(BaseCommand):
                     "is_superuser": role == User.Role.ADMIN,
                     # Demo accounts skip the placement test; register a new one to demo it.
                     "onboarding": OnboardingStatus.DONE,
+                    "access_tier": AccessTier.PREMIUM if username in PREMIUM_USERS else AccessTier.FREE,
+                    "premium_since": timezone.now() if username in PREMIUM_USERS else None,
                 },
             )
             user.set_password(password)

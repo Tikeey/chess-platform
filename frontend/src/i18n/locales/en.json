@@ -488,5 +488,25 @@
     "continue": "Continue the test",
     "countsForStart": "Test puzzle: the result counts for your starting rating.",
     "testPuzzle": "placement test"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Classes, puzzles or teachers",
+    "headerPlaceholder": "Search…",
+    "hint": "Type at least {{count}} characters.",
+    "tabs": {
+      "classes": "Classes",
+      "puzzles": "Puzzles",
+      "teachers": "Teachers"
+    },
+    "empty": {
+      "classes": "No classes match “{{query}}”.",
+      "puzzles": "No puzzles match “{{query}}”.",
+      "teachers": "No teachers match “{{query}}”."
+    },
+    "more": "Showing {{shown}} of {{count}}. Make the query more precise.",
+    "teacherRating": "Rating {{rating}}",
+    "teacherClasses": "Classes:",
+    "teacherNoClasses": "No classes you can open."
   }
 }

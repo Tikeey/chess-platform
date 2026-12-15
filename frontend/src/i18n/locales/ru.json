@@ -488,5 +488,25 @@
     "continue": "Продолжить тест",
     "countsForStart": "Тестовая задача: результат влияет на стартовый рейтинг.",
     "testPuzzle": "вступительный тест"
+  },
+  "search": {
+    "title": "Поиск",
+    "placeholder": "Классы, задачи или учителя",
+    "headerPlaceholder": "Поиск…",
+    "hint": "Введите хотя бы {{count}} символа.",
+    "tabs": {
+      "classes": "Классы",
+      "puzzles": "Задачи",
+      "teachers": "Учителя"
+    },
+    "empty": {
+      "classes": "Нет классов по запросу «{{query}}».",
+      "puzzles": "Нет задач по запросу «{{query}}».",
+      "teachers": "Нет учителей по запросу «{{query}}»."
+    },
+    "more": "Показано {{shown}} из {{count}}. Уточните запрос.",
+    "teacherRating": "Рейтинг {{rating}}",
+    "teacherClasses": "Классы:",
+    "teacherNoClasses": "Нет классов, которые вам доступны."
   }
 }

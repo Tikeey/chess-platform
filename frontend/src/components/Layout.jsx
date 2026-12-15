@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext.jsx";
 import LanguageSwitcher from "./LanguageSwitcher.jsx";
@@ -8,6 +9,17 @@ export default function Layout() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [query, setQuery] = useState("");
+
+  // The header box opens the search page; on that page its own field takes over.
+  function handleSearch(event) {
+    event.preventDefault();
+    const clean = query.trim();
+    if (!clean) return;
+    navigate(`/search?q=${encodeURIComponent(clean)}`);
+    setQuery("");
+  }
 
   async function handleLogout() {
     // Leave the current page first. Otherwise a protected page (e.g. /admin/...) sees
@@ -40,6 +52,18 @@ export default function Layout() {
         </nav>
 
         <div className="topbar-right">
+          {user && location.pathname !== "/search" && (
+            <form className="header-search" role="search" onSubmit={handleSearch}>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("search.headerPlaceholder")}
+                aria-label={t("search.title")}
+                maxLength={100}
+              />
+            </form>
+          )}
           <LanguageSwitcher />
           {user ? (
             <div className="account">

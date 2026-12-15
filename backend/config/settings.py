@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.classes",
     "apps.assignments",
     "apps.onboarding",
+    "apps.search",
 ]
 
 MIDDLEWARE = [
@@ -130,3 +131,8 @@ ONBOARDING_BANDS = [(900, 1100), (1300, 1500), (1700, 1900)]
 ONBOARDING_PENALTY = 200
 LEVEL_INTERMEDIATE_FROM = 1200
 LEVEL_ADVANCED_FROM = 1400
+
+# Search (CLAUDE.md 7): shortest useful query, longest accepted, results per type.
+SEARCH_MIN_QUERY = 2
+SEARCH_MAX_QUERY = 100
+SEARCH_LIMIT = 20

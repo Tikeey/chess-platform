@@ -56,9 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-15 (onboarding). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-15 (onboarding, search). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR open). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (branched from onboarding; merge #7 first). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -68,12 +68,12 @@ Last updated: 2026-12-15 (onboarding). Two people (each with their own Claude Co
 - 5 Puzzle on the interactive board with server-side check: done
 - 6 Assignments with due dates, per-student results table for the teacher: done
 - 7 Rating: global Elo rating and ledger, class leaderboard (tab on every class) and class-to-class comparison (`/leaderboard` page): done
+- Search over classes, puzzles and teachers (`/search`, box in the header): done
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
 **Next, in order (stage plan above):**
-1. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
-2. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
-3. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+1. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
+2. Stub: `access_tier` and a mock "upgrade" flow (6.9)
 
 **Known gaps and to-dos:**
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
@@ -264,6 +264,15 @@ The exam requires accurate search over **2–3 entity types** with a clean UI.
 - UI: one search field; results split into three tabs with counts.
 - Backend: simple case-insensitive field search in PostgreSQL; respect visibility (do not leak private classes the user cannot see). Design it so that adding an entity type is easy.
 
+**In code (2026-12-15, `apps/search`):**
+- `GET /api/search/?q=` returns every type at once: `{"query", "results": {"classes"|"puzzles"|"teachers": {"count", "items"}}}`; `count` is the total, `items` the first `SEARCH_LIMIT` (20). Queries shorter than `SEARCH_MIN_QUERY` (2) return nothing.
+- Each type is a provider function in `services.PROVIDERS` plus a serializer in `views.SERIALIZERS`: adding a type means adding one of each.
+- Classes: title or description; only public courses, the user's own classes and classes where the user is an **approved** member (admins: all). Pending, rejected and other private classes never appear.
+- Puzzles: title, theme or exact Lichess id (the solution is never returned).
+- Teachers: users with the teacher role, by username; each comes with the classes of theirs the searching user may open (there is no teacher profile page).
+- Ranking: names that start with the query first, then the rest, alphabetically.
+- UI: a box in the header opens `/search?q=`; on the page the query updates as you type (300 ms pause); tabs with counts; with no tab chosen the first tab with results opens.
+
 ---
 
 ## 8. Admin panel
@@ -339,6 +348,7 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
                           seed.py (demo classes), seed_rating.py (demo rating history)
   apps/assignments/       Assignment, AssignmentTask; results per student (services.py); seed.py
   apps/onboarding/        OnboardingTest, OnboardingTask: placement test, initial rating, course recommendations
+  apps/search/            global search: one provider per entity type (services.PROVIDERS)
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
@@ -409,6 +419,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET/PATCH/DELETE /api/lessons/<id>/` | viewer / owner or admin | lesson with its puzzles and previous/next ids |
 | `GET /api/classes/<id>/leaderboard/` | viewer | approved members by rating: `rank`, `rating`, `active`, `class_points` (14 days) |
 | `GET /api/classes/ranking/` | logged in | every class: `rank`, `average_rating` of active members (null → listed last), `active_count`, `members_count`, `can_open`, `is_mine` |
+| `GET /api/search/?q=` | logged in | classes, puzzles and teachers matching `q`, each `{count, items}`; private classes only for their people (section 7) |
 | `GET /api/assignments/` | logged in | assignments from classes I teach or am an approved member of, nearest due date first |
 | `GET/POST /api/classes/<id>/assignments/` | viewer / owner or admin | list / create (`title, description, due_at, task_ids`); public classes → 409 `assignments_private_only` |
 | `GET/PATCH/DELETE /api/assignments/<id>/` | viewer / owner or admin | assignment with puzzles; a student gets `my_progress` and a `result` per puzzle, the teacher gets `class_progress` |
@@ -433,7 +444,7 @@ Python is not installed on the host machine; run all backend commands inside the
 ### Definition of done for the exam demo
 - [ ] More than 5 functionalities work end to end in the demo
 - [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
-- [ ] Search works across 2–3 entity types with accurate results
+- [x] Search works across 2–3 entity types with accurate results
 - [ ] Admin panel: CRUD, role-based access, clean layout
 - [ ] Project starts locally with one command and has seeded demo data (fallback in case the network fails during the demo)
 - [ ] Slides ready: topic, aim, 3–5 objectives, 2–3 competitors, SWOT, use-case diagram (3+ actors, 5+ use cases), ER diagram (5+ entities with PK and FK)
@@ -485,6 +496,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-15 | Search (7): one endpoint returns all three types; classes visible only to their people (approved members), teachers = role teacher with their visible classes; prefix matches first; min 2 characters, 20 items per type |
 | 2026-12-15 | Onboarding (6.1): skippable, can be taken later once and only before the first rated puzzle; questionnaire = experience + goal, used only for course recommendations; 3 random puzzles from 3 rating bands; existing and demo accounts are marked done |
 | 2026-12-08 | Leaderboards (6.4): class tag set by where the puzzle was opened (lesson or assignment, members only); the class comparison lists every class including private ones (title, teacher, numbers only). `ACTIVE_MEMBER_DAYS = 14` in settings. Demo seed adds 4 students (sofia, nurlan, arman, lena), a second private class "Chess club: group B" and a rating history (nurlan is the inactive example) |
 | 2026-12-08 | Assignments: private classes only; a puzzle solved at any time (even before the assignment) counts; work after the due date is accepted and marked late (6.2). `Attempt.assignment` is not needed and was dropped from the data model: results are computed from the student's attempts at the assignment's puzzles |

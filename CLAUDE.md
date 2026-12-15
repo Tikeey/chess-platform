@@ -56,12 +56,13 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-08 (assignments, leaderboards). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-15 (onboarding). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR open). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
+- 2 Onboarding: questionnaire + 3 test puzzles → initial rating, level, recommended courses: done
 - 3 Private class (code / link, accept or reject): done; QR is not built (optional)
 - 4 Public course (levels, ordered lessons, puzzles after each lesson, progress): done
 - 5 Puzzle on the interactive board with server-side check: done
@@ -70,10 +71,9 @@ Last updated: 2026-12-08 (assignments, leaderboards). Two people (each with thei
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
 **Next, in order (stage plan above):**
-1. Onboarding: questionnaire + 3 test puzzles → initial rating and level (6.1)
-2. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
-3. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
-4. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+1. Search over classes, puzzles and teachers (section 7); `GET /api/puzzles/?q=` already searches puzzles
+2. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
+3. Stub: `access_tier` and a mock "upgrade" flow (6.9)
 
 **Known gaps and to-dos:**
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
@@ -163,6 +163,13 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 2. Every new user starts with **1500** rating points (config constant).
 3. Each **failed test puzzle** counts as one mistake (same rule as 6.3: the first wrong move fails the puzzle) and subtracts **200** points (config constant). The initial rating is therefore between 900 and 1500. Onboarding puzzles do not go through the Elo formula.
 4. The result also sets the user's starting **level** (config thresholds): **beginner** < 1200, **intermediate** 1200–1399, **advanced** ≥ 1400. The level decides which tasks and public courses are recommended.
+
+**Decided 2026-12-15 (in code: `apps/onboarding`):**
+- A new account lands on the placement test after registration. It can be **skipped** and taken later from the profile or the home page, but **only once** and only **before the first rated puzzle attempt**. Accounts that existed before the feature (and the demo accounts) count as done.
+- Questionnaire: **experience** (new / rules / regular / club) and **goal** (basics / tactics / endgame / tournaments). Stored with the test; it does not change the rating, it only orders the **recommended public courses** (level match first, then goal keywords).
+- The 3 puzzles are picked **at random**, one from each band in `ONBOARDING_BANDS` (900–1100, 1300–1500, 1700–1900), from Lichess puzzles the user has not tried. Only the first attempt at each counts; test attempts are never Elo-rated. A test puzzle opened from anywhere counts as a test attempt.
+- When the third puzzle is finished, one `RatingEvent` with reason `onboarding` and delta `-200 × mistakes` is written (even 0, for the audit trail).
+- The level shown in the profile is always computed from the current rating (`User.level`); the test stores the starting level.
 
 ### 6.2 Classes
 **Private class**
@@ -294,7 +301,9 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
-| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, created_at | — |
+| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, onboarding (pending/skipped/done), created_at | — |
+| OnboardingTest | id (PK), experience, goal, status, mistakes, initial_rating, level, started_at, finished_at | user_id → User (unique) |
+| OnboardingTask | id (PK), position | test_id → OnboardingTest, task_id → Task, attempt_id → Attempt (nullable) |
 | CharacterProfile | id (PK), xp, piece_level, streak_current, streak_best | user_id → User (unique) |
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
 | Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level, access_tier (not added yet, 6.9) | owner_id → User |
@@ -329,6 +338,7 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
   apps/classes/           Classroom (= "Class"), Membership, Lesson, LessonTask; leaderboard.py (6.4);
                           seed.py (demo classes), seed_rating.py (demo rating history)
   apps/assignments/       Assignment, AssignmentTask; results per student (services.py); seed.py
+  apps/onboarding/        OnboardingTest, OnboardingTask: placement test, initial rating, course recommendations
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
@@ -375,6 +385,9 @@ Python is not installed on the host machine; run all backend commands inside the
 | `POST /api/auth/logout/` | anyone | end the session |
 | `GET /api/auth/me/` | anyone | `{"user": {...}}` or `{"user": null}` |
 | `PATCH /api/auth/me/` | logged in | update `language`, `timezone` |
+| `GET /api/onboarding/` | logged in | onboarding `status`, `can_start`, the test with per-puzzle results, `recommended` courses, fresh `user` |
+| `POST /api/onboarding/` | logged in | `{experience, goal}` → start the test (3 puzzles); 409 `onboarding_unavailable` if not allowed |
+| `POST /api/onboarding/skip/` | logged in | skip for now (only while `pending`) |
 | `GET/POST /api/teacher-requests/mine/` | logged in (POST: students) | latest own request / submit one |
 | `GET /api/admin/teacher-requests/?status=` | admin | list requests |
 | `POST /api/admin/teacher-requests/<id>/approve/` and `/reject/` | admin | review; approval makes the user a teacher |
@@ -472,6 +485,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-15 | Onboarding (6.1): skippable, can be taken later once and only before the first rated puzzle; questionnaire = experience + goal, used only for course recommendations; 3 random puzzles from 3 rating bands; existing and demo accounts are marked done |
 | 2026-12-08 | Leaderboards (6.4): class tag set by where the puzzle was opened (lesson or assignment, members only); the class comparison lists every class including private ones (title, teacher, numbers only). `ACTIVE_MEMBER_DAYS = 14` in settings. Demo seed adds 4 students (sofia, nurlan, arman, lena), a second private class "Chess club: group B" and a rating history (nurlan is the inactive example) |
 | 2026-12-08 | Assignments: private classes only; a puzzle solved at any time (even before the assignment) counts; work after the due date is accepted and marked late (6.2). `Attempt.assignment` is not needed and was dropped from the data model: results are computed from the student's attempts at the assignment's puzzles |
 | 2026-12-08 | Demo seed: dmitry is also an approved member of the private class, so the results table has two students; the seed adds an open and an overdue assignment |

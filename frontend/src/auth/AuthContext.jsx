@@ -68,9 +68,12 @@ export function AuthProvider({ children }) {
     setUser((current) => (current ? { ...current, rating } : current));
   }, []);
 
+  // A page that got a fresh user object from the API (e.g. after onboarding).
+  const updateUser = useCallback((next) => setUser(next), []);
+
   const value = useMemo(
-    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, setRating }),
-    [user, login, register, logout, setLanguage, setRating],
+    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, setRating, updateUser }),
+    [user, login, register, logout, setLanguage, setRating, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

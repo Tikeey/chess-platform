@@ -1,0 +1,76 @@
+from rest_framework import serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.serializers import UserSerializer
+
+from . import services
+from .models import Experience, Goal, OnboardingTest
+
+
+class StartSerializer(serializers.Serializer):
+    experience = serializers.ChoiceField(choices=Experience.choices)
+    goal = serializers.ChoiceField(choices=Goal.choices)
+
+
+def _courses(courses):
+    return [
+        {"id": c.id, "title": c.title, "description": c.description, "level": c.level}
+        for c in courses
+    ]
+
+
+def state(request):
+    user = request.user
+    user.refresh_from_db()
+    test = OnboardingTest.objects.filter(user=user).first()
+    data = {
+        "status": user.onboarding,
+        "can_start": services.can_start(user),
+        "test": None,
+        "recommended": [],
+        "user": UserSerializer(user).data,
+    }
+    if test:
+        tasks = []
+        for link in test.test_tasks.select_related("task", "attempt"):
+            tasks.append(
+                {
+                    "id": link.task.id,
+                    "title": link.task.title,
+                    "difficulty": link.task.difficulty,
+                    "result": link.attempt.status if link.attempt else None,
+                }
+            )
+        data["test"] = {
+            "status": test.status,
+            "experience": test.experience,
+            "goal": test.goal,
+            "tasks": tasks,
+            "mistakes": test.mistakes,
+            "initial_rating": test.initial_rating,
+            "level": test.level or None,
+        }
+    level = test.level if test and test.level else user.level
+    if test is None or test.status == OnboardingTest.Status.COMPLETED:
+        data["recommended"] = _courses(services.recommended_courses(level, test and test.goal))
+    return data
+
+
+class OnboardingView(APIView):
+    """GET: where the user is in onboarding. POST: answer the questionnaire and start the test."""
+
+    def get(self, request):
+        return Response(state(request))
+
+    def post(self, request):
+        serializer = StartSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.start(request.user, **serializer.validated_data)
+        return Response(state(request))
+
+
+class SkipView(APIView):
+    def post(self, request):
+        services.skip(request.user)
+        return Response(state(request))

@@ -15,7 +15,9 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({ form: [], fields: {} });
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/profile" replace />;
+  // Right after registering, the user is set before navigate() runs, so this redirect
+  // decides where a new account lands: the placement test (6.1).
+  if (user) return <Navigate to={user.onboarding === "pending" ? "/onboarding" : "/profile"} replace />;
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
@@ -31,7 +33,7 @@ export default function RegisterPage() {
         password: form.password,
         language: i18n.resolvedLanguage,
       });
-      navigate("/profile", { replace: true });
+      navigate("/onboarding", { replace: true });
     } catch (error) {
       setErrors(describeError(error, t));
     } finally {

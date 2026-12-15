@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -107,7 +108,16 @@ class StartAttemptView(APIView):
         task = get_object_or_404(Task, pk=pk)
         # Imported here: the classes app already depends on puzzles.
         from apps.classes.services import context_class
+        from apps.onboarding.services import link_attempt, open_test_task
 
+        # A test puzzle of a running placement test is always a test attempt (6.1),
+        # wherever it was opened from.
+        test_task = open_test_task(request.user, task)
+        if test_task:
+            with transaction.atomic():
+                attempt = services.start_attempt(request.user, task, unrated=True)
+                link_attempt(test_task, attempt)
+            return Response(AttemptSerializer(attempt).data)
         classroom = context_class(
             request.user, task, request.data.get("lesson"), request.data.get("assignment")
         )

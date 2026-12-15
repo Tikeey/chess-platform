@@ -25,6 +25,7 @@ export default function PuzzlePage() {
   const [searchParams] = useSearchParams();
   const lessonId = searchParams.get("lesson"); // opened from a lesson: link back to it
   const assignmentId = searchParams.get("assignment"); // or from an assignment
+  const onboarding = searchParams.has("onboarding"); // a placement test puzzle (6.1)
   const { t } = useTranslation();
   const { setRating } = useAuth();
   const next = useNextPuzzle();
@@ -125,7 +126,9 @@ export default function PuzzlePage() {
 
       <aside className="puzzle-side">
         <p className="muted">
-          {lessonId ? (
+          {onboarding ? (
+            <Link to="/onboarding">← {t("onboarding.backToTest")}</Link>
+          ) : lessonId ? (
             <Link to={`/lessons/${lessonId}`}>← {t("lessons.backToLesson")}</Link>
           ) : assignmentId ? (
             <Link to={`/assignments/${assignmentId}`}>← {t("assignments.backToAssignment")}</Link>
@@ -136,7 +139,7 @@ export default function PuzzlePage() {
         <h1>{task.title}</h1>
         <p className="muted">
           {t("puzzles.ratingLabel")}: {task.difficulty} ·{" "}
-          {attempt.is_rated ? t("puzzles.rated") : t("puzzles.unrated")}
+          {onboarding ? t("onboarding.testPuzzle") : attempt.is_rated ? t("puzzles.rated") : t("puzzles.unrated")}
         </p>
 
         <div className={`puzzle-status ${attempt.status} ${feedback ?? ""}`} aria-live="polite">
@@ -162,13 +165,22 @@ export default function PuzzlePage() {
               </span>
             </p>
           )}
-          {finished && attempt.rating_delta === null && <p>{t("puzzles.retryNotRated")}</p>}
+          {finished && attempt.rating_delta === null && (
+            <p>{onboarding ? t("onboarding.countsForStart") : t("puzzles.retryNotRated")}</p>
+          )}
         </div>
 
         <FormErrors messages={[...errors, ...next.errors]} />
         {next.none && <p className="muted">{t("puzzles.allTried")}</p>}
 
-        {finished && (
+        {finished && onboarding && (
+          <div className="actions">
+            <Link className="button" to="/onboarding">
+              {t("onboarding.continue")}
+            </Link>
+          </div>
+        )}
+        {finished && !onboarding && (
           <div className="actions">
             <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
               {t("puzzles.next")}

@@ -1,0 +1,137 @@
+"""Onboarding rules (CLAUDE.md 6.1, decided 2026-12-15).
+
+- Offered right after registration; the user may skip it and take it later from the
+  profile, but only once and only before their first rated puzzle attempt.
+- 3 test puzzles, one at random from each ONBOARDING_BANDS band. Only the first attempt
+  at each counts; a failed one is a mistake. Test attempts are never Elo-rated.
+- When all three are finished: rating changes by -ONBOARDING_PENALTY per mistake (from
+  RATING_START, so 900..1500), written to the ledger with reason "onboarding".
+- The questionnaire (experience, goal) is stored and only drives course recommendations.
+"""
+import random
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import OnboardingStatus, User
+from apps.classes.models import Classroom
+from apps.core.exceptions import Conflict
+from apps.puzzles.models import Attempt, Task
+from apps.rating.levels import level_for
+from apps.rating.models import RatingEvent
+from apps.rating.services import apply_change
+
+from .models import Goal, OnboardingTask, OnboardingTest
+
+RECOMMENDED_COURSES = 3
+# Words in a course title or description that match a goal.
+GOAL_KEYWORDS = {Goal.TACTICS: "tactic", Goal.ENDGAME: "endgame", Goal.BASICS: "beginner"}
+
+
+def can_start(user):
+    return (
+        user.onboarding != OnboardingStatus.DONE
+        and not OnboardingTest.objects.filter(user=user).exists()
+        and not RatingEvent.objects.filter(user=user, reason=RatingEvent.Reason.PUZZLE).exists()
+    )
+
+
+def _pick_tasks(user):
+    tried = Attempt.objects.filter(user=user).values("task_id")
+    pool = Task.objects.filter(source=Task.Source.LICHESS).exclude(pk__in=tried)
+    picked = []
+    for low, high in settings.ONBOARDING_BANDS:
+        ids = list(
+            pool.filter(difficulty__gte=low, difficulty__lte=high)
+            .exclude(pk__in=[t.pk for t in picked])
+            .values_list("pk", flat=True)
+        )
+        if not ids:
+            raise Conflict(code="onboarding_no_puzzles")
+        picked.append(Task.objects.get(pk=random.choice(ids)))
+    return picked
+
+
+@transaction.atomic
+def start(user, experience, goal):
+    User.objects.select_for_update().filter(pk=user.pk).first()
+    existing = OnboardingTest.objects.filter(user=user).first()
+    if existing and existing.status == OnboardingTest.Status.IN_PROGRESS:
+        return existing
+    if not can_start(user):
+        raise Conflict(code="onboarding_unavailable")
+    test = OnboardingTest.objects.create(user=user, experience=experience, goal=goal)
+    for position, task in enumerate(_pick_tasks(user)):
+        OnboardingTask.objects.create(test=test, task=task, position=position)
+    return test
+
+
+def skip(user):
+    if user.onboarding != OnboardingStatus.PENDING:
+        raise Conflict(code="onboarding_unavailable")
+    if OnboardingTest.objects.filter(user=user).exists():
+        raise Conflict(code="onboarding_in_progress")
+    user.onboarding = OnboardingStatus.SKIPPED
+    user.save(update_fields=["onboarding"])
+
+
+def open_test_task(user, task):
+    """The not-yet-attempted test puzzle for this task, if the user's test is running."""
+    return (
+        OnboardingTask.objects.select_related("test")
+        .filter(
+            test__user=user,
+            test__status=OnboardingTest.Status.IN_PROGRESS,
+            task=task,
+            attempt__isnull=True,
+        )
+        .first()
+    )
+
+
+def link_attempt(test_task, attempt):
+    test_task.attempt = attempt
+    test_task.save(update_fields=["attempt"])
+
+
+def attempt_finished(attempt):
+    """Called when any attempt finishes; completes the test after its third puzzle."""
+    test_task = OnboardingTask.objects.filter(attempt=attempt).select_related("test").first()
+    if test_task is None:
+        return
+    test = OnboardingTest.objects.select_for_update().get(pk=test_task.test_id)
+    if test.status != OnboardingTest.Status.IN_PROGRESS:
+        return
+    statuses = [
+        t.attempt.status if t.attempt else None
+        for t in test.test_tasks.select_related("attempt")
+    ]
+    if None in statuses or Attempt.Status.IN_PROGRESS in statuses:
+        return
+    mistakes = statuses.count(Attempt.Status.FAILED)
+    event = apply_change(
+        test.user_id, -settings.ONBOARDING_PENALTY * mistakes, RatingEvent.Reason.ONBOARDING
+    )
+    test.status = OnboardingTest.Status.COMPLETED
+    test.mistakes = mistakes
+    test.initial_rating = event.rating_after
+    test.level = level_for(event.rating_after)
+    test.finished_at = timezone.now()
+    test.save()
+    User.objects.filter(pk=test.user_id).update(onboarding=OnboardingStatus.DONE)
+
+
+def recommended_courses(level, goal=None):
+    """Public courses for this level first, then ones matching the goal."""
+    keyword = GOAL_KEYWORDS.get(goal, "")
+
+    def score(course):
+        text = f"{course.title} {course.description}".lower()
+        return 2 * (course.level == level) + bool(keyword and keyword in text)
+
+    courses = sorted(
+        Classroom.objects.filter(type=Classroom.Type.PUBLIC),
+        key=lambda course: (-score(course), course.title.lower()),
+    )
+    return courses[:RECOMMENDED_COURSES]

@@ -25,6 +25,16 @@ export default function HomePage() {
       <h1>{user ? t("home.greeting", { name: user.username }) : t("home.title")}</h1>
       <p className="lead">{t("app.tagline")}</p>
 
+      {user && user.onboarding !== "done" && (
+        <div className="card onboarding-banner">
+          <h2>{t("onboarding.bannerTitle")}</h2>
+          <p>{t("onboarding.bannerText")}</p>
+          <Link className="button" to="/onboarding">
+            {t("onboarding.takeTest")}
+          </Link>
+        </div>
+      )}
+
       {user && (
         <div className="actions">
           <Link className="button" to="/puzzles">

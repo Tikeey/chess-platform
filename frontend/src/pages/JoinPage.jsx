@@ -53,10 +53,22 @@ export default function JoinPage() {
           {(status === null || status === "rejected") && (
             <>
               {status === "rejected" && <p>{t("join.rejectedText")}</p>}
-              <p className="muted">{t("join.explain")}</p>
-              <button type="button" className="button" onClick={request} disabled={busy}>
-                {t("join.request")}
-              </button>
+              {preview.premium_required ? (
+                // Private classes are the paid part (6.9 stub): a free student upgrades first.
+                <>
+                  <p className="notice">{t("join.premiumText")}</p>
+                  <Link className="button" to={`/premium?next=${encodeURIComponent(`/join/${code}`)}`}>
+                    {t("join.getPremium")}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="muted">{t("join.explain")}</p>
+                  <button type="button" className="button" onClick={request} disabled={busy}>
+                    {t("join.request")}
+                  </button>
+                </>
+              )}
             </>
           )}
           {status === "pending" && <p>{t("join.pendingText")}</p>}

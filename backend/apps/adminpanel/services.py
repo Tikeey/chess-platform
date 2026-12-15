@@ -9,7 +9,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts.models import TeacherRequest, User
+from apps.accounts.models import AccessTier, TeacherRequest, User
 from apps.assignments.models import AssignmentTask
 from apps.classes.models import Classroom, Lesson, LessonTask, Membership
 from apps.core.exceptions import Conflict
@@ -45,6 +45,8 @@ def _sync_role_flags(user):
 
 def create_user(admin, *, password, **data):
     user = User(**data)
+    if user.access_tier == AccessTier.PREMIUM:
+        user.premium_since = timezone.now()
     _sync_role_flags(user)
     user.set_password(password)
     with transaction.atomic():
@@ -63,6 +65,11 @@ def update_user(admin, user, *, password=None, **data):
     if new_role == User.Role.STUDENT and user.role != User.Role.STUDENT and owns_classes(user):
         raise Conflict(code="user_owns_classes")
     role_changed = new_role != user.role
+    tier = data.pop("access_tier", user.access_tier)
+    if tier != user.access_tier:
+        # The same demo switch as the plans page (6.9), so premium_since stays right.
+        user.access_tier = tier
+        user.premium_since = timezone.now() if tier == AccessTier.PREMIUM else None
     for field, value in data.items():
         setattr(user, field, value)
     _sync_role_flags(user)

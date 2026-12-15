@@ -18,6 +18,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OnboardingPage from "./pages/OnboardingPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
+import PremiumPage from "./pages/PremiumPage.jsx";
 import { AdminLayout } from "./components/AdminParts.jsx";
 import AdminOverviewPage from "./pages/admin/AdminOverviewPage.jsx";
 import AdminUsersPage from "./pages/admin/AdminUsersPage.jsx";
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="assignments" element={<AssignmentsPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="premium" element={<PremiumPage />} />
           <Route path="assignments/:id" element={<AssignmentPage />} />
           {/* The API decides who may edit a class or lesson; these pages show its errors. */}
           <Route path="classes/:id/edit" element={<ClassFormPage />} />

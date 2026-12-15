@@ -70,6 +70,7 @@ export default function Layout() {
               <span className="account-name">
                 {user.username}
                 <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
+                {user.access_tier === "premium" && <span className="badge premium">{t("premium.plans.premium")}</span>}
                 <span className="rating" title={t("profile.rating")}>
                   {user.rating}
                 </span>

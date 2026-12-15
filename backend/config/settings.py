@@ -137,3 +137,7 @@ LEVEL_ADVANCED_FROM = 1400
 SEARCH_MIN_QUERY = 2
 SEARCH_MAX_QUERY = 100
 SEARCH_LIMIT = 20
+
+# Paid part stub (6.9): the price shown on the plans page; nothing is charged.
+PREMIUM_PRICE = 4990
+PREMIUM_CURRENCY = "KZT"

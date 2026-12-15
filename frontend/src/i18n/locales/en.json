@@ -223,7 +223,9 @@
     "admin_self_change": "You cannot change your own role, deactivate or delete yourself. Ask another admin.",
     "user_owns_classes": "This user owns classes. Delete their classes first.",
     "puzzle_has_attempts": "Students have already tried this puzzle, so its position and solution cannot change.",
-    "puzzle_in_use": "This puzzle is used in attempts, lessons or assignments and cannot be deleted."
+    "puzzle_in_use": "This puzzle is used in attempts, lessons or assignments and cannot be deleted.",
+    "premium_required": "Private classes are part of Premium. Get Premium to ask to join.",
+    "plan_unchanged": "You already have this plan."
   },
   "notFound": {
     "title": "Page not found",
@@ -441,7 +443,9 @@
     "request": "Ask to join",
     "pendingText": "Your request was sent. Wait for the teacher to accept it.",
     "rejectedText": "The teacher declined your previous request. You can ask again.",
-    "open": "Open the class"
+    "open": "Open the class",
+    "premiumText": "Private classes with a teacher are part of Premium. With the free plan you can still take every public course.",
+    "getPremium": "Get Premium"
   },
   "lessonForm": {
     "title": "New lesson",
@@ -578,5 +582,34 @@
     "teacherRating": "Rating {{rating}}",
     "teacherClasses": "Classes:",
     "teacherNoClasses": "No classes you can open."
+  },
+  "premium": {
+    "title": "Plans",
+    "intro": "Public courses are free for everyone. Premium opens private classes with a teacher: their lessons, assignments and personal attention.",
+    "neededToJoin": "To ask to join this private class you need Premium.",
+    "plans": {
+      "free": "Free",
+      "premium": "Premium"
+    },
+    "current": "Your plan",
+    "freePrice": "0 ₸",
+    "perMonth": "{{price}} / month",
+    "features": {
+      "publicCourses": "All public courses with levels and lessons",
+      "puzzles": "Puzzles on the interactive board",
+      "rating": "Rating and leaderboards",
+      "everythingFree": "Everything in Free",
+      "privateClasses": "Join private classes with a teacher",
+      "assignments": "Teacher's assignments with due dates and feedback"
+    },
+    "upgrade": "Get Premium (demo)",
+    "cancel": "Switch back to Free",
+    "cancelNote": "Classes you have already joined stay open.",
+    "since": "Premium since {{date}}",
+    "demoNote": "Demo: no payment is taken and no card is needed. The plan switches at once.",
+    "back": "Back to the class",
+    "planLabel": "Plan",
+    "manage": "Manage",
+    "upgradeShort": "Get Premium"
   }
 }

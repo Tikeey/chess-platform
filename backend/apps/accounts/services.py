@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from apps.core.exceptions import Conflict
 
-from .models import TeacherRequest, User
+from .models import AccessTier, TeacherRequest, User
 
 
 def submit_teacher_request(user, message=""):
@@ -38,3 +38,22 @@ def review_teacher_request(request_id, admin, approve):
             applicant.role = User.Role.TEACHER
             applicant.save(update_fields=["role"])
     return teacher_request
+
+
+# --- paid part (6.9): a stub, no payment provider ----------------------------------
+
+
+def needs_premium(user):
+    """Students need premium to ask to join a private class; staff never do."""
+    return user.role == User.Role.STUDENT and not user.is_premium
+
+
+def set_access_tier(user, tier):
+    """The demo "checkout": switch the plan at once. Cancelling keeps the classes the
+    user has already joined; only new join requests need premium."""
+    if user.access_tier == tier:
+        raise Conflict(code="plan_unchanged")
+    user.access_tier = tier
+    user.premium_since = timezone.now() if tier == AccessTier.PREMIUM else None
+    user.save(update_fields=["access_tier", "premium_since"])
+    return user

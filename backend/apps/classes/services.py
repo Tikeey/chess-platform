@@ -101,6 +101,15 @@ def find_by_code(code):
     return classroom
 
 
+def _check_premium(user):
+    # 6.9 stub: private classes are the paid product, so a free student cannot ask to
+    # join one. Members who cancel premium later keep their classes.
+    from apps.accounts.services import needs_premium
+
+    if needs_premium(user):
+        raise PermissionDenied(code="premium_required")
+
+
 @transaction.atomic
 def request_join(user, classroom):
     """A join request to a private class; the owner accepts or rejects it.
@@ -112,11 +121,13 @@ def request_join(user, classroom):
         Membership.objects.select_for_update().filter(classroom=classroom, user=user).first()
     )
     if membership is None:
+        _check_premium(user)
         return Membership.objects.create(classroom=classroom, user=user)
     if membership.status == Membership.Status.APPROVED:
         raise Conflict(code="already_member")
     if membership.status == Membership.Status.PENDING:
         raise Conflict(code="join_request_pending")
+    _check_premium(user)
     membership.status = Membership.Status.PENDING
     membership.decided_at = None
     membership.save()

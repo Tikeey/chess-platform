@@ -9,8 +9,12 @@ from .models import Classroom, Lesson, Membership
 FEN = "7k/6pp/8/8/8/8/8/RR4K1 w - - 0 1"
 
 
-def make_user(name, role="student"):
-    return User.objects.create_user(name, f"{name}@example.com", "pw-12345678", role=role)
+def make_user(name, role="student", access_tier="premium"):
+    # Premium by default, so class tests are not about the paid-part stub (6.9);
+    # tests of that rule pass access_tier="free".
+    return User.objects.create_user(
+        name, f"{name}@example.com", "pw-12345678", role=role, access_tier=access_tier
+    )
 
 
 def client_for(user):

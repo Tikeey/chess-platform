@@ -1149,3 +1149,48 @@ textarea:focus-visible {
   color: var(--ink);
   font: inherit;
 }
+
+/* Plans (6.9 stub) */
+.badge.premium {
+  color: #e0b84c;
+  border-color: #e0b84c;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.plan-card.current {
+  border-color: var(--accent);
+}
+.plan-card h2 {
+  margin: 0;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plan-price {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+.plan-card ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.plan-card .button {
+  align-self: flex-start;
+}

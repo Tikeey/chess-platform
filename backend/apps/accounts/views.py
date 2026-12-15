@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -11,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
-from .models import TeacherRequest, User
+from .models import AccessTier, TeacherRequest, User
 from .permissions import IsPlatformAdmin
 from .serializers import (
     LoginSerializer,
@@ -129,3 +130,31 @@ class AdminTeacherRequestDecisionView(APIView):
         get_object_or_404(TeacherRequest, pk=pk)
         reviewed = services.review_teacher_request(pk, request.user, approve=self.approve)
         return Response({"request": TeacherRequestSerializer(reviewed).data})
+
+
+def plan_data(user):
+    return {
+        "access_tier": user.access_tier,
+        "premium_since": user.premium_since,
+        "needs_premium_to_join": services.needs_premium(user),
+        "price": settings.PREMIUM_PRICE,
+        "currency": settings.PREMIUM_CURRENCY,
+        "user": UserSerializer(user).data,
+    }
+
+
+class PlanView(APIView):
+    """GET: the user's plan and the premium price (6.9 stub)."""
+
+    def get(self, request):
+        return Response(plan_data(request.user))
+
+
+class PlanChangeView(APIView):
+    """POST upgrade/ or cancel/: switch the plan without any payment (demo)."""
+
+    tier = AccessTier.PREMIUM
+
+    def post(self, request):
+        services.set_access_tier(request.user, self.tier)
+        return Response(plan_data(request.user))

@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/", include("apps.assignments.urls")),
     path("api/", include("apps.onboarding.urls")),
     path("api/", include("apps.search.urls")),
+    path("api/", include("apps.adminpanel.urls")),
 ]
 
 if settings.DEBUG:

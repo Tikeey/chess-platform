@@ -56,9 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-15 (onboarding, search). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-15 (onboarding, search, admin panel). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (branched from onboarding; merge #7 first). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 this status section, #5 assignments, #6 leaderboards); onboarding is on `feature/onboarding` (PR #7), search on `feature/search` (PR #8, branched from onboarding), admin panel on `feature/admin-panel` (branched from search); merge them in that order. The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -69,11 +69,11 @@ Last updated: 2026-12-15 (onboarding, search). Two people (each with their own C
 - 6 Assignments with due dates, per-student results table for the teacher: done
 - 7 Rating: global Elo rating and ledger, class leaderboard (tab on every class) and class-to-class comparison (`/leaderboard` page): done
 - Search over classes, puzzles and teachers (`/search`, box in the header): done
+- Admin panel (`/admin`): overview, users, classes, lessons, puzzles, teacher requests: done
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
 **Next, in order (stage plan above):**
-1. Admin panel: CRUD for users, classes, lessons, puzzles; role changes (section 8)
-2. Stub: `access_tier` and a mock "upgrade" flow (6.9)
+1. Stub: `access_tier` and a mock "upgrade" flow (6.9)
 
 **Known gaps and to-dos:**
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
@@ -284,6 +284,12 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 - Change user roles.
 - Only users with the admin role can access it (enforced on the backend).
 
+**In code (2026-12-15, `apps/adminpanel`, React pages under `/admin`):**
+- Layout: a side menu with Overview (counts), Users, Classes, Lessons, Puzzles, Teacher requests. Every list has a search box, filters and pages of 20; filters live in the URL.
+- **Users:** create (any role, password required), edit username, email, role, language, active flag, reset password; delete. The rating is never edited by hand (ledger, 6.4). Rules: an admin cannot change their own role, deactivate or delete themself (`admin_self_change`); a user who owns classes cannot be deleted or made a student (`user_owns_classes`, delete the classes first). Making someone a teacher or admin approves their pending teacher request; the admin role also sets `is_staff`/`is_superuser` for the Django admin fallback. Deactivated users cannot log in.
+- **Classes and lessons:** admin-wide lists (private classes included, with join codes and pending requests). Create, edit and delete reuse the normal class and lesson pages and endpoints, which already allow admins.
+- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while the puzzle has no attempts (`puzzle_has_attempts`); delete only a puzzle without attempts, lessons or assignments (`puzzle_in_use`). Create reuses the teacher form.
+
 ---
 
 ## 9. Tech stack
@@ -349,6 +355,7 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
   apps/assignments/       Assignment, AssignmentTask; results per student (services.py); seed.py
   apps/onboarding/        OnboardingTest, OnboardingTask: placement test, initial rating, course recommendations
   apps/search/            global search: one provider per entity type (services.PROVIDERS)
+  apps/adminpanel/        admin-only API: stats, users, admin-wide lists, puzzle editing (section 8)
   entrypoint.sh           migrate, then runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
@@ -400,6 +407,11 @@ Python is not installed on the host machine; run all backend commands inside the
 | `POST /api/onboarding/skip/` | logged in | skip for now (only while `pending`) |
 | `GET/POST /api/teacher-requests/mine/` | logged in (POST: students) | latest own request / submit one |
 | `GET /api/admin/teacher-requests/?status=` | admin | list requests |
+| `GET /api/admin/stats/` | admin | counts for the overview |
+| `GET/POST /api/admin/users/?q=&role=&page=` | admin | list / create users |
+| `GET/PATCH/DELETE /api/admin/users/<id>/` | admin | one user; rules in section 8 |
+| `GET /api/admin/classes/?q=&type=&page=`, `GET /api/admin/lessons/?q=&class=&page=` | admin | every class / lesson (edit through the normal endpoints) |
+| `GET /api/admin/puzzles/?q=&source=&page=`, `GET/PATCH/DELETE /api/admin/puzzles/<id>/` | admin | puzzles with solutions; edit and delete with the usage rules in section 8 |
 | `POST /api/admin/teacher-requests/<id>/approve/` and `/reject/` | admin | review; approval makes the user a teacher |
 | `GET /api/puzzles/?min_rating=&max_rating=&status=&page=` | logged in | paginated list (20) with `my_result`; `status` is `new`, `solved` or `failed`; never the solution |
 | `POST /api/puzzles/` | teacher, admin | create a puzzle: `title, difficulty, position_fen, solution` (UCI, starting with the student's move), `themes` |
@@ -445,7 +457,7 @@ Python is not installed on the host machine; run all backend commands inside the
 - [ ] More than 5 functionalities work end to end in the demo
 - [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
 - [x] Search works across 2–3 entity types with accurate results
-- [ ] Admin panel: CRUD, role-based access, clean layout
+- [x] Admin panel: CRUD, role-based access, clean layout
 - [ ] Project starts locally with one command and has seeded demo data (fallback in case the network fails during the demo)
 - [ ] Slides ready: topic, aim, 3–5 objectives, 2–3 competitors, SWOT, use-case diagram (3+ actors, 5+ use cases), ER diagram (5+ entities with PK and FK)
 
@@ -496,6 +508,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-15 | Admin panel (8): users get full CRUD with self-protection and "owns classes" guards, rating not editable; classes and lessons reuse their own forms; puzzles lock position/solution after attempts and can be deleted only when unused |
 | 2026-12-15 | Search (7): one endpoint returns all three types; classes visible only to their people (approved members), teachers = role teacher with their visible classes; prefix matches first; min 2 characters, 20 items per type |
 | 2026-12-15 | Onboarding (6.1): skippable, can be taken later once and only before the first rated puzzle; questionnaire = experience + goal, used only for course recommendations; 3 random puzzles from 3 rating bands; existing and demo accounts are marked done |
 | 2026-12-08 | Leaderboards (6.4): class tag set by where the puzzle was opened (lesson or assignment, members only); the class comparison lists every class including private ones (title, teacher, numbers only). `ACTIVE_MEMBER_DAYS = 14` in settings. Demo seed adds 4 students (sofia, nurlan, arman, lena), a second private class "Chess club: group B" and a rating history (nurlan is the inactive example) |

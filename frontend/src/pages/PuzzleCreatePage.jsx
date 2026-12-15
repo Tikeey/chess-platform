@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
@@ -13,21 +13,41 @@ const EMPTY = { title: "", difficulty: "1200", position_fen: "", solution: "", t
 
 // Teacher form (CLAUDE.md 6.3): paste a FEN and the solution moves, see a live preview.
 // The server checks the FEN and every move before saving.
+// With an :id (route /admin/puzzles/:id) it is the admin's edit form (CLAUDE.md 8):
+// once a puzzle has attempts, its position and solution are locked.
 export default function PuzzleCreatePage() {
   const { t } = useTranslation();
+  const { id } = useParams();
   const navigate = useNavigate();
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(id ? null : EMPTY);
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!id) return;
+    api(`/admin/puzzles/${id}/`)
+      .then((task) => {
+        setForm({
+          title: task.title,
+          difficulty: String(task.difficulty),
+          position_fen: task.position_fen,
+          solution: task.solution.join(" "),
+          themes: task.themes.join(" "),
+        });
+        setLocked(task.attempts_count > 0);
+      })
+      .catch(setError);
+  }, [id]);
+
   const preview = useMemo(() => {
     try {
-      const game = new Chess(form.position_fen.trim());
+      const game = new Chess(form?.position_fen.trim());
       return { fen: game.fen(), color: game.turn() === "w" ? "white" : "black" };
     } catch {
       return null;
     }
-  }, [form.position_fen]);
+  }, [form?.position_fen]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });
 
@@ -36,11 +56,16 @@ export default function PuzzleCreatePage() {
     setSubmitting(true);
     setError(null);
     try {
-      const task = await api("/puzzles/", {
-        method: "POST",
-        body: { ...form, difficulty: Number(form.difficulty) },
+      const body = { ...form, difficulty: Number(form.difficulty) };
+      if (locked) {
+        delete body.position_fen;
+        delete body.solution;
+      }
+      const task = await api(id ? `/admin/puzzles/${id}/` : "/puzzles/", {
+        method: id ? "PATCH" : "POST",
+        body,
       });
-      navigate(`/puzzles/${task.id}`);
+      navigate(id ? "/admin/puzzles" : `/puzzles/${task.id}`);
     } catch (err) {
       setError(err);
       setSubmitting(false);
@@ -48,10 +73,17 @@ export default function PuzzleCreatePage() {
   }
 
   const { form: formErrors, fields } = error ? describeError(error, t) : { form: [], fields: {} };
+  if (!form) return error ? <FormErrors messages={formErrors} /> : <p className="muted">{t("common.loading")}</p>;
 
   return (
     <section>
-      <h1>{t("puzzleForm.title")}</h1>
+      {id && (
+        <p>
+          <Link to="/admin/puzzles">← {t("admin.nav.puzzles")}</Link>
+        </p>
+      )}
+      <h1>{id ? t("admin.puzzles.editTitle") : t("puzzleForm.title")}</h1>
+      {locked && <p className="notice">{t("admin.puzzles.locked")}</p>}
       <div className="puzzle">
         <form className="form puzzle-side" onSubmit={handleSubmit} noValidate>
           <FormErrors messages={formErrors} />
@@ -72,6 +104,7 @@ export default function PuzzleCreatePage() {
             onChange={update("position_fen")}
             errors={fields.position_fen}
             spellCheck={false}
+            disabled={locked}
             required
           />
           <FormField
@@ -82,6 +115,7 @@ export default function PuzzleCreatePage() {
             onChange={update("solution")}
             errors={fields.solution}
             spellCheck={false}
+            disabled={locked}
             required
           />
           <FormField
@@ -107,7 +141,7 @@ export default function PuzzleCreatePage() {
             spellCheck={false}
           />
           <button className="button" type="submit" disabled={submitting}>
-            {submitting ? t("common.sending") : t("puzzleForm.submit")}
+            {submitting ? t("common.sending") : id ? t("common.save") : t("puzzleForm.submit")}
           </button>
         </form>
 

@@ -14,7 +14,8 @@
     "puzzles": "Puzzles",
     "classes": "Classes",
     "assignments": "Assignments",
-    "leaderboard": "Leaderboard"
+    "leaderboard": "Leaderboard",
+    "admin": "Admin panel"
   },
   "common": {
     "loading": "Loading…",
@@ -94,6 +95,71 @@
       "reviewedBy": "Reviewed by",
       "approve": "Approve",
       "reject": "Reject"
+    },
+    "title": "Admin panel",
+    "all": "All",
+    "empty": "Nothing found.",
+    "found": "Found: {{count}}",
+    "confirmDelete": "Delete “{{name}}”? This cannot be undone.",
+    "nav": {
+      "overview": "Overview",
+      "users": "Users",
+      "classes": "Classes",
+      "lessons": "Lessons",
+      "puzzles": "Puzzles",
+      "teacherRequests": "Teacher requests"
+    },
+    "overview": {
+      "title": "Overview",
+      "attempts": "Attempts: {{count}}",
+      "pendingTeacherRequests": "Teacher requests waiting",
+      "pendingJoinRequests": "Join requests waiting"
+    },
+    "users": {
+      "create": "New user",
+      "search": "Username or email",
+      "joined": "Joined",
+      "inactive": "Deactivated",
+      "editTitle": "User {{name}}",
+      "ratingInfo": "Rating {{rating}}",
+      "attemptsInfo": "Attempts: {{count}}",
+      "classesInfo": "Owns classes: {{count}}",
+      "selfHint": "You cannot change your own role or deactivate yourself.",
+      "language": "Interface language",
+      "active": "Active (can log in)",
+      "newPassword": "New password",
+      "newPasswordHint": "Leave empty to keep the current password."
+    },
+    "classes": {
+      "search": "Title, description or teacher",
+      "name": "Class",
+      "owner": "Teacher",
+      "members": "Students",
+      "pending": "requests: {{count}}",
+      "code": "Join code"
+    },
+    "lessons": {
+      "create": "New lesson",
+      "search": "Lesson or class title",
+      "classFilter": "Class: {{title}}",
+      "createHint": "To add a lesson, open a class's lessons from the Classes table.",
+      "name": "Lesson",
+      "class": "Class",
+      "level": "Level"
+    },
+    "puzzles": {
+      "create": "New puzzle",
+      "search": "Title, theme or Lichess id",
+      "source": {
+        "lichess": "Lichess",
+        "teacher": "Teacher"
+      },
+      "sourceLabel": "Source",
+      "solution": "Solution",
+      "attempts": "Attempts",
+      "deleteHint": "Only puzzles without attempts, lessons or assignments can be deleted.",
+      "editTitle": "Edit puzzle",
+      "locked": "Students have already tried this puzzle: the position and solution are locked, the other fields can change."
     }
   },
   "errors": {
@@ -153,7 +219,11 @@
     "too_many_tasks": "Too many puzzles: at most 20.",
     "onboarding_unavailable": "The placement test is not available for your account.",
     "onboarding_in_progress": "You have already started the test. Finish it first.",
-    "onboarding_no_puzzles": "There are not enough puzzles for the test yet. Please try later."
+    "onboarding_no_puzzles": "There are not enough puzzles for the test yet. Please try later.",
+    "admin_self_change": "You cannot change your own role, deactivate or delete yourself. Ask another admin.",
+    "user_owns_classes": "This user owns classes. Delete their classes first.",
+    "puzzle_has_attempts": "Students have already tried this puzzle, so its position and solution cannot change.",
+    "puzzle_in_use": "This puzzle is used in attempts, lessons or assignments and cannot be deleted."
   },
   "notFound": {
     "title": "Page not found",

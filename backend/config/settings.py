@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "apps.assignments",
     "apps.onboarding",
     "apps.search",
+    "apps.adminpanel",
 ]
 
 MIDDLEWARE = [

@@ -1014,3 +1014,138 @@ textarea:focus-visible {
     width: 8rem;
   }
 }
+
+/* Admin panel (CLAUDE.md 8) */
+.admin {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.admin-nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.admin-nav-title {
+  margin: 0 0 8px;
+  padding: 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.admin-nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.admin-nav a:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.admin-nav a.active {
+  background: rgba(255, 255, 255, 0.09);
+  font-weight: 600;
+}
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.admin-filters .tabs {
+  margin: 0;
+}
+.admin-search {
+  min-width: 16rem;
+}
+.cell-actions {
+  white-space: nowrap;
+}
+.cell-actions > * + * {
+  margin-left: 6px;
+}
+.table tr.inactive td {
+  opacity: 0.6;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, inherit);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.stat-card:hover {
+  border-color: var(--muted);
+}
+.stat-value {
+  font-size: 32px;
+  font-weight: 700;
+}
+.stat-label {
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  .admin {
+    grid-template-columns: 1fr;
+  }
+  .admin-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .admin-nav-title {
+    display: none;
+  }
+}
+.notice {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.admin-search {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}

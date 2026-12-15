@@ -18,6 +18,13 @@ import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OnboardingPage from "./pages/OnboardingPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
+import { AdminLayout } from "./components/AdminParts.jsx";
+import AdminOverviewPage from "./pages/admin/AdminOverviewPage.jsx";
+import AdminUsersPage from "./pages/admin/AdminUsersPage.jsx";
+import AdminUserFormPage from "./pages/admin/AdminUserFormPage.jsx";
+import AdminClassesPage from "./pages/admin/AdminClassesPage.jsx";
+import AdminLessonsPage from "./pages/admin/AdminLessonsPage.jsx";
+import AdminPuzzlesPage from "./pages/admin/AdminPuzzlesPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import PuzzleCreatePage from "./pages/PuzzleCreatePage.jsx";
 import PuzzlePage from "./pages/PuzzlePage.jsx";
@@ -62,7 +69,17 @@ export default function App() {
           <Route path="classes/new" element={<ClassFormPage />} />
         </Route>
         <Route element={<RequireAuth roles={["admin"]} />}>
-          <Route path="admin/teacher-requests" element={<AdminTeacherRequestsPage />} />
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<AdminOverviewPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/new" element={<AdminUserFormPage />} />
+            <Route path="users/:id" element={<AdminUserFormPage />} />
+            <Route path="classes" element={<AdminClassesPage />} />
+            <Route path="lessons" element={<AdminLessonsPage />} />
+            <Route path="puzzles" element={<AdminPuzzlesPage />} />
+            <Route path="puzzles/:id" element={<PuzzleCreatePage />} />
+            <Route path="teacher-requests" element={<AdminTeacherRequestsPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

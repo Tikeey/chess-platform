@@ -888,3 +888,71 @@ textarea:focus-visible {
 .leaderboard tr.is-me td {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
+
+/* Onboarding */
+
+.onboarding {
+  max-width: 720px;
+}
+
+.choice {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.choice label.selected {
+  border-color: var(--accent);
+}
+
+.onboarding-steps {
+  display: grid;
+  gap: 10px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.onboarding-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.onboarding-steps li.current {
+  border-color: var(--accent);
+}
+
+.onboarding-result {
+  text-align: center;
+}
+
+.big-number {
+  margin: 4px 0;
+  font-size: 48px;
+  font-weight: 700;
+}
+
+.onboarding-banner {
+  border-color: var(--accent);
+}

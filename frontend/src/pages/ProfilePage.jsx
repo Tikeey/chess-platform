@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
@@ -106,6 +107,16 @@ export default function ProfilePage() {
           </dd>
           <dt>{t("profile.rating")}</dt>
           <dd>{user.rating}</dd>
+          <dt>{t("profile.level")}</dt>
+          <dd>
+            {t(`levels.${user.level}`)}
+            {user.onboarding !== "done" && (
+              <>
+                {" · "}
+                <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
+              </>
+            )}
+          </dd>
           <dt>{t("language.label")}</dt>
           <dd>{languageLabel}</dd>
           <dt>{t("profile.memberSince")}</dt>

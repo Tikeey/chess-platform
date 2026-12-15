@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/", include("apps.puzzles.urls")),
     path("api/", include("apps.classes.urls")),
     path("api/", include("apps.assignments.urls")),
+    path("api/", include("apps.onboarding.urls")),
 ]
 
 if settings.DEBUG:

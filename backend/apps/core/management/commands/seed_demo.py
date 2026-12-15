@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.accounts.models import TeacherRequest, User
+from apps.accounts.models import OnboardingStatus, TeacherRequest, User
 from apps.assignments.seed import seed_assignments
 from apps.classes.seed import seed_classes
 from apps.classes.seed_rating import seed_rating_history
@@ -49,6 +49,8 @@ class Command(BaseCommand):
                     # Django admin (internal fallback) is open to the platform admin only.
                     "is_staff": role == User.Role.ADMIN,
                     "is_superuser": role == User.Role.ADMIN,
+                    # Demo accounts skip the placement test; register a new one to demo it.
+                    "onboarding": OnboardingStatus.DONE,
                 },
             )
             user.set_password(password)

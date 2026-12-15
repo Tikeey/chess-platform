@@ -4,6 +4,8 @@ from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 from django.db.models import Q
 
+from apps.rating.levels import level_for
+
 
 def default_rating():
     return settings.RATING_START
@@ -14,6 +16,12 @@ class UserManager(DjangoUserManager):
         # A Django superuser is also a platform admin.
         extra_fields.setdefault("role", User.Role.ADMIN)
         return super().create_superuser(username, email, password, **extra_fields)
+
+
+class OnboardingStatus(models.TextChoices):
+    PENDING = "pending", "Not taken yet"
+    SKIPPED = "skipped", "Skipped (can be taken later)"
+    DONE = "done", "Done"
 
 
 class User(AbstractUser):
@@ -37,8 +45,16 @@ class User(AbstractUser):
     # Current global rating (6.4). Changed only through apps.rating.services,
     # which also writes the RatingEvent ledger.
     rating = models.IntegerField(default=default_rating)
+    # Placement test after registration (6.1). Users created before the feature are "done".
+    onboarding = models.CharField(
+        max_length=16, choices=OnboardingStatus.choices, default=OnboardingStatus.PENDING
+    )
 
     objects = UserManager()
+
+    @property
+    def level(self):
+        return level_for(self.rating)
 
     @property
     def is_teacher(self):

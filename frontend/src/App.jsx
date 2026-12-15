@@ -16,6 +16,7 @@ import LessonFormPage from "./pages/LessonFormPage.jsx";
 import LessonPage from "./pages/LessonPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import OnboardingPage from "./pages/OnboardingPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import PuzzleCreatePage from "./pages/PuzzleCreatePage.jsx";
 import PuzzlePage from "./pages/PuzzlePage.jsx";
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="register" element={<RegisterPage />} />
         <Route element={<RequireAuth />}>
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="puzzles" element={<PuzzlesPage />} />
           <Route path="puzzles/:id" element={<KeyedPuzzlePage />} />
           <Route path="classes" element={<ClassesPage />} />

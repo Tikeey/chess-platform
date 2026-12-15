@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.puzzles",
     "apps.classes",
     "apps.assignments",
+    "apps.onboarding",
 ]
 
 MIDDLEWARE = [
@@ -123,3 +124,9 @@ RATING_START = 1500  # every new user starts here (6.1)
 RATING_K = 32  # Elo K-factor for rated puzzle attempts (6.4)
 PUZZLE_NEXT_POOL = 10  # "next puzzle" picks at random among this many closest by rating
 ACTIVE_MEMBER_DAYS = 14  # an "active member" has a rated attempt within this many days (6.4)
+# Onboarding (6.1): 3 test puzzles, one from each rating band; each failed one costs
+# ONBOARDING_PENALTY points from RATING_START. Levels: see apps/rating/levels.py.
+ONBOARDING_BANDS = [(900, 1100), (1300, 1500), (1700, 1900)]
+ONBOARDING_PENALTY = 200
+LEVEL_INTERMEDIATE_FROM = 1200
+LEVEL_ADVANCED_FROM = 1400

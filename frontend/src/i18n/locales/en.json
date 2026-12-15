@@ -65,7 +65,8 @@
     "title": "Profile",
     "role": "Role",
     "memberSince": "Member since",
-    "rating": "Rating"
+    "rating": "Rating",
+    "level": "Level"
   },
   "teacherRequest": {
     "title": "Become a teacher",
@@ -149,7 +150,10 @@
     "assignments_private_only": "Assignments can be given only in private classes.",
     "due_in_past": "The due date must be in the future.",
     "assignment_needs_tasks": "Add at least one puzzle.",
-    "too_many_tasks": "Too many puzzles: at most 20."
+    "too_many_tasks": "Too many puzzles: at most 20.",
+    "onboarding_unavailable": "The placement test is not available for your account.",
+    "onboarding_in_progress": "You have already started the test. Finish it first.",
+    "onboarding_no_puzzles": "There are not enough puzzles for the test yet. Please try later."
   },
   "notFound": {
     "title": "Page not found",
@@ -447,5 +451,42 @@
     "average": "Average rating",
     "noActive": "no active members",
     "mine": "my class"
+  },
+  "onboarding": {
+    "title": "Placement test",
+    "intro": "Two quick questions and three puzzles. They set your starting rating and level, so you get puzzles and courses that fit you.",
+    "experienceQuestion": "How well do you play?",
+    "goalQuestion": "What do you want to learn?",
+    "experience": {
+      "new": "I am just learning how the pieces move",
+      "rules": "I know the rules",
+      "regular": "I play regularly",
+      "club": "I play in a club or in tournaments"
+    },
+    "goal": {
+      "basics": "The basics",
+      "tactics": "Tactics",
+      "endgame": "Endgames",
+      "tournaments": "Prepare for tournaments"
+    },
+    "rules": "Everyone starts with 1500 points. Each test puzzle you fail costs 200, so your starting rating is between 900 and 1500. Only your first try at each puzzle counts.",
+    "start": "Start the test",
+    "skip": "Skip for now",
+    "testIntro": "Solve the three puzzles in order. They get harder; do not worry if you miss one.",
+    "puzzleN": "Puzzle {{n}} of 3",
+    "solve": "Solve",
+    "resume": "Continue",
+    "resultTitle": "Your starting rating",
+    "resultMistakes": "Mistakes: {{count}} of 3",
+    "resultLevel": "Your level",
+    "recommended": "Recommended courses",
+    "unavailable": "The placement test can be taken only once, before your first rated puzzle.",
+    "bannerTitle": "Find your level",
+    "bannerText": "Take a short placement test: three puzzles set your starting rating and level.",
+    "takeTest": "Take the placement test",
+    "backToTest": "Back to the test",
+    "continue": "Continue the test",
+    "countsForStart": "Test puzzle: the result counts for your starting rating.",
+    "testPuzzle": "placement test"
   }
 }

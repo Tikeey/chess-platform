@@ -56,9 +56,13 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
+**Joint stabilization (PR #14, 2026-12-19).** Codex and Claude Code completed the browser rehearsal. All 15 Edge runs passed on a fresh isolated stack (student, practice, classroom, network and admin in RU/KK/EN). See PROJECT_REVIEW.md and scripts/e2e/README.md. Next: team review of PR #14 and translations. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
+
 Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
+
+**Review branch:** `feature/placement-integrity` from `f543cc1`. Placement integrity, move recovery, stale form and membership responses, skip navigation, retry board reset, localized labels and offline startup fixes. The user merges PRs.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -328,7 +332,7 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 - Layout: a side menu with Overview (counts), Users, Classes, Lessons, Puzzles, Teacher requests. Every list has a search box, filters and pages of 20; filters live in the URL.
 - **Users:** create (any role, password required), edit username, email, role, language, active flag, reset password; delete. The rating is never edited by hand (ledger, 6.4). Rules: an admin cannot change their own role, deactivate or delete themself (`admin_self_change`); a user who owns classes cannot be deleted or made a student (`user_owns_classes`, delete the classes first). Making someone a teacher or admin approves their pending teacher request; the admin role also sets `is_staff`/`is_superuser` for the Django admin fallback. Deactivated users cannot log in.
 - **Classes and lessons:** admin-wide lists (private classes included, with join codes and pending requests). Create, edit and delete reuse the normal class and lesson pages and endpoints, which already allow admins.
-- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while nobody but the author has tried the puzzle (`puzzle_has_attempts`); delete only a puzzle without such attempts, lessons or assignments (`puzzle_in_use`). Create reuses the teacher form.
+- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while nobody but the author has tried the puzzle (`puzzle_has_attempts`); delete only a puzzle without such attempts, lessons, assignments or placement tests (`puzzle_in_use`). Create reuses the teacher form.
 
 ---
 
@@ -426,6 +430,7 @@ New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
 | Re-import puzzles | `docker compose exec backend python manage.py import_puzzles [file.csv]` (Lichess CSV format; adds missing puzzles and keeps existing ones; `--update` overwrites them) |
 | Create admin user | `docker compose exec backend python manage.py createsuperuser` (a superuser gets the `admin` role) |
 | Check translation keys | `cd frontend && npm run check:i18n` |
+| Frontend tests | `docker compose exec frontend npm test` |
 | Frontend build | `cd frontend && npm run build` |
 
 Python is not installed on the host machine; run all backend commands inside the `backend` container. The dev server does not always notice **new** Python files (Windows bind mount): after adding a module, run `docker compose restart backend`.
@@ -477,7 +482,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET /api/puzzles/mine/`, `GET/PATCH/DELETE /api/puzzles/mine/<id>/` | teacher, admin | own puzzles with solutions and usage |
 | `GET /api/puzzles/<id>/` | logged in | puzzle data, `position_fen`, the open `attempt` (or null), `is_rated` (would the next attempt count), `solution` (`available`, `in_assignment` or null); title, `themes` and `source_url` are hidden until a finished attempt |
 | `POST /api/puzzles/<id>/attempts/` | logged in | sent with the first move: resume the open attempt or start one (optional `lesson` or `assignment` id sets the class tag); returns `fen`, `is_rated` |
-| `POST /api/attempts/<id>/moves/` | the attempt's owner | `{"uci": "e2e4"}` → `correct`, opponent `reply`, `attempt`, new `rating`, `level`, `onboarding` |
+| `POST /api/attempts/<id>/moves/` | the attempt's owner | `{"uci": "e2e4", "expected_ply": 0}` → `correct`, opponent `reply`, `attempt`, new `rating`, `level`, `onboarding`. A stale optional ply returns 409 `position_changed`. Recover via puzzle detail (open `attempt` or matching `last_finished`) and profile. |
 | `GET /api/classes/?scope=mine` (or `public`, `private`) | logged in | my classes (owned, member, pending, recently declined) or the catalog; each card has `my_status`, `can_open`, `premium_required`, `retry_at`, `average_rating`, `pending_count` (managers) |
 | `POST /api/classes/` | teacher, admin | create; `type: public` is admin-only (403 `public_class_admin_only`); private classes get a `join_code` |
 | `GET/PATCH/DELETE /api/classes/<id>/` | anyone logged in / owner or admin | GET is the card of any class; what is inside a private class is 404 for non-members; `join_code` only for managers; `type` cannot change |
@@ -513,11 +518,11 @@ Python is not installed on the host machine; run all backend commands inside the
 - Keep this file and the `docs/` diagrams in sync with the code.
 
 ### Definition of done for the exam demo
-- [ ] More than 5 functionalities work end to end in the demo
+- [x] More than 5 functionalities work end to end in the demo
 - [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
 - [x] Search works across 2–3 entity types with accurate results
 - [x] Admin panel: CRUD, role-based access, clean layout
-- [ ] Project starts locally with one command and has seeded demo data (fallback in case the network fails during the demo)
+- [x] Project starts locally with one command and has seeded demo data (fallback with cached images)
 - [ ] Slides ready: topic, aim, 3–5 objectives, 2–3 competitors, SWOT, use-case diagram (3+ actors, 5+ use cases), ER diagram (5+ entities with PK and FK)
 
 ---
@@ -536,6 +541,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-19 | Placement closes when the first rated attempt is created, even if the move request is interrupted. Warn before the move. Opening the board alone keeps placement available. Elo changes only at completion. |
 | 2026-12-06 | Roles: Student, Teacher, Admin, plus Guest with limited access |
 | 2026-12-06 | Private classes: join by code, link or QR, teacher accepts or rejects; public classes: leveled tutorial-style courses |
 | 2026-12-06 | Free: public courses; paid: private classes with teachers; payment is a stub |

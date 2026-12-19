@@ -5,6 +5,8 @@ on 2026-12-19). Update it together with the models. Service columns of Django's 
 (`first_name`, `last_name`, `is_staff`, `is_superuser`, `last_login`) and Django's own tables
 are left out. In the code, Class is the model `Classroom` and ClassMembership is `Membership`.
 
+Django protects the Task referenced by each OnboardingTask from deletion, including before the first attempt.
+
 Export to an image: paste the block into https://mermaid.live.
 
 ```mermaid

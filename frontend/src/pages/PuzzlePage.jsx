@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
-import { api } from "../api/client.js";
+import { timedApi as api } from "../api/client.js";
+import { recoverMove } from "../api/recoverMove.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ChessBoard from "../components/ChessBoard.jsx";
@@ -39,6 +40,9 @@ export default function PuzzlePage() {
   const [feedback, setFeedback] = useState(null); // "correct" | "wrong" | null
   const [steps, setSteps] = useState(null); // the solution, when it is shown
   const [busy, setBusy] = useState(false);
+  const [interrupted, setInterrupted] = useState(null);
+  const [restored, setRestored] = useState(false);
+  const [boardVersion, setBoardVersion] = useState(0);
   const [error, setError] = useState(null); // kept raw, translated on render
   const timer = useRef(null);
 
@@ -84,6 +88,10 @@ export default function PuzzlePage() {
   }, []);
 
   function retry() {
+    // Reset the board immediately instead of animating the previous position backwards.
+    setBoardVersion((version) => version + 1);
+    setIsRated(false);
+    setRestored(false);
     setSteps(null);
     setError(null);
     setFeedback(null);
@@ -92,14 +100,38 @@ export default function PuzzlePage() {
     setFen(task.position_fen);
   }
 
+  async function restorePosition(attemptId) {
+    setBusy(true);
+    setInterrupted({ attemptId });
+    setFeedback(null);
+    setLastMove(null);
+    try {
+      const state = await recoverMove(api, id, attemptId);
+      setTask(state.task);
+      setIsRated(state.task.is_rated);
+      setAttempt(state.attempt);
+      setFen(state.fen);
+      setBoardVersion((version) => version + 1);
+      updateProgress(state.progress);
+      setError(null);
+      setRestored(true);
+      setInterrupted(null);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleMove(uci) {
+    setRestored(false);
+    let current = attempt;
     const before = fen;
     setFen(applyMove(fen, uci));
     setLastMove(uci);
     setBusy(true);
     setError(null);
     try {
-      let current = attempt;
       if (!current) {
         // Where the puzzle was opened from tags the attempt with that class (6.4).
         current = await api(`/puzzles/${id}/attempts/`, {
@@ -107,10 +139,11 @@ export default function PuzzlePage() {
           body: { lesson: lessonId, assignment: assignmentId },
         });
         setAttempt(current);
+        if (current.onboarding) updateProgress({ onboarding: current.onboarding });
       }
       const data = await api(`/attempts/${current.id}/moves/`, {
         method: "POST",
-        body: { uci },
+        body: { uci, expected_ply: attempt?.ply ?? 0 },
       });
       setAttempt(data.attempt);
       updateProgress({ rating: data.rating, level: data.level, onboarding: data.onboarding });
@@ -124,9 +157,21 @@ export default function PuzzlePage() {
       } else {
         setBusy(false);
       }
-      if (data.attempt.status !== "in_progress") loadTask().catch(setError);
+      if (data.attempt.status !== "in_progress") {
+        setBusy(true);
+        try {
+          await loadTask();
+          setBusy(false);
+        } catch {
+          await restorePosition(data.attempt.id);
+        }
+      }
     } catch (err) {
       setFen(before);
+      if (!err.status || err.status >= 500 || ["attempt_finished", "position_changed"].includes(err.data?.code)) {
+        await restorePosition(current?.id ?? null);
+        return;
+      }
       setLastMove(null);
       setBusy(false);
       setError(err);
@@ -140,6 +185,7 @@ export default function PuzzlePage() {
     return (
       <section>
         <FormErrors messages={errors} />
+        {error && <button className="button" onClick={() => window.location.reload()}>{t("common.retry")}</button>}
         {errors.length === 0 && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
@@ -149,7 +195,7 @@ export default function PuzzlePage() {
   const finished = status !== "in_progress";
   // After a finished attempt, also when the puzzle is opened again later; not in the middle
   // of a new try.
-  const canSeeSolution = task.solution === "available" && (finished || !attempt);
+  const canSeeSolution = !busy && !interrupted && task.solution === "available" && (finished || !attempt);
   const rated = attempt ? attempt.is_rated : isRated;
   const unratedLabel = task.source === "teacher" ? t("puzzles.unratedTeacher") : t("puzzles.unrated");
   const color = t(`puzzles.color.${task.player_color}`);
@@ -157,11 +203,17 @@ export default function PuzzlePage() {
   return (
     <section className="puzzle">
       <div className="puzzle-board">
+        {!attempt && rated && task.placement_available && (
+          <p role="note">
+            {t("onboarding.ratedWarning")} <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
+          </p>
+        )}
         <ChessBoard
+          key={boardVersion}
           fen={fen}
           orientation={task.player_color}
           onMove={finished || steps ? undefined : handleMove}
-          disabled={busy}
+          disabled={busy || !!interrupted}
           lastMove={lastMove}
         />
       </div>
@@ -185,7 +237,14 @@ export default function PuzzlePage() {
         </p>
 
         <div className={`puzzle-status ${status} ${feedback ?? ""}`} aria-live="polite">
-          {status === "in_progress" && !steps && (
+          {interrupted && (
+            <button type="button" className="button" disabled={busy}
+              onClick={() => restorePosition(interrupted.attemptId)}>
+              {t(busy ? "common.loading" : "puzzles.syncBoard")}
+            </button>
+          )}
+          {restored && <p>{t("puzzles.synced")}</p>}
+          {!interrupted && status === "in_progress" && !steps && (
             <>
               <strong>{feedback === "correct" ? t("puzzles.correct") : t("puzzles.yourTurn", { color })}</strong>
               <p>{feedback === "correct" ? t("puzzles.keepGoing") : t("puzzles.findBest")}</p>
@@ -224,7 +283,7 @@ export default function PuzzlePage() {
             </Link>
           </div>
         )}
-        {!onboarding && (finished || steps || canSeeSolution) && (
+        {!onboarding && !busy && !interrupted && (finished || steps || canSeeSolution) && (
           <div className="actions">
             {(finished || steps) && (
               <>

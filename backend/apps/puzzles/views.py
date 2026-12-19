@@ -27,11 +27,10 @@ def task_detail(user, task):
     """The puzzle page: the task, the user's open attempt (if any) and whether the next
     attempt would be rated."""
     results = services.results_for(user, [task.id])
-    open_attempt = Attempt.objects.filter(
-        user=user, task=task, status=Attempt.Status.IN_PROGRESS
-    ).select_related("task").first()
+    latest = Attempt.objects.filter(user=user, task=task).select_related("task").first()
+    open_attempt = latest if latest and latest.status == Attempt.Status.IN_PROGRESS else None
     # Imported here: the onboarding app depends on puzzles.
-    from apps.onboarding.services import open_test_task
+    from apps.onboarding.services import can_start, open_test_task
 
     solution = services.solution_state(user, task)
     data = TaskDetailSerializer(task, context={"results": results}).data
@@ -40,10 +39,12 @@ def task_detail(user, task):
     return {
         **data,
         "attempt": AttemptSerializer(open_attempt).data if open_attempt else None,
+        "last_finished": AttemptSerializer(latest).data if latest and not open_attempt else None,
         "is_rated": open_attempt.is_rated
         if open_attempt
         else services.counts_for_rating(user, task) and open_test_task(user, task) is None,
         "solution": solution,
+        "placement_available": can_start(user),
     }
 
 
@@ -99,7 +100,13 @@ class TaskListView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.get_queryset())
-        return self.get_paginated_response(task_summaries(request.user, page))
+        rows = task_summaries(request.user, page)
+        active = set(Attempt.objects.filter(
+            user=request.user, task__in=page, status=Attempt.Status.IN_PROGRESS
+        ).values_list("task_id", flat=True))
+        for row in rows:
+            row["can_resume"] = row["id"] in active
+        return self.get_paginated_response(rows)
 
     def create(self, request, *args, **kwargs):
         serializer = TaskCreateSerializer(data=request.data)
@@ -212,7 +219,7 @@ class StartAttemptView(APIView):
             request.user, task, request.data.get("lesson"), request.data.get("assignment")
         )
         attempt = services.start_attempt(request.user, task, classroom)
-        return Response(AttemptSerializer(attempt).data)
+        return Response({**AttemptSerializer(attempt).data, "onboarding": attempt.user.onboarding})
 
 
 class AttemptMoveView(APIView):
@@ -220,7 +227,7 @@ class AttemptMoveView(APIView):
         serializer = MoveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         attempt, correct, reply = services.play_move(
-            request.user, pk, serializer.validated_data["uci"]
+            request.user, pk, **serializer.validated_data
         )
         request.user.refresh_from_db(fields=["rating", "onboarding"])
         return Response(

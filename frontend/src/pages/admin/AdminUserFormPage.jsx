@@ -25,13 +25,16 @@ export default function AdminUserFormPage() {
   const isSelf = Number(id) === me.id;
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     if (!id) return;
-    api(`/admin/users/${id}/`)
+    api(`/admin/users/${id}/`, { signal })
       .then((user) => {
         setInfo(user);
         setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, user[k] ?? EMPTY[k]])), password: "" });
       })
-      .catch(setError);
+      .catch((err) => { if (!signal.aborted) setError(err); });
+    return () => controller.abort();
   }, [id]);
 
   const update = (name) => (event) =>

@@ -24,22 +24,25 @@ export default function LessonFormPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     if (id) {
-      api(`/lessons/${id}/`)
+      api(`/lessons/${id}/`, { signal })
         .then((lesson) => {
           setClassroom(lesson.classroom);
           setForm({ title: lesson.title, content: lesson.content, level_no: lesson.level_no ?? "" });
           setTasks(lesson.tasks);
         })
-        .catch(setError);
+        .catch((err) => { if (!signal.aborted) setError(err); });
     } else {
-      api(`/classes/${classId}/`)
+      api(`/classes/${classId}/`, { signal })
         .then((data) => {
           setClassroom(data);
           setForm({ title: "", content: "", level_no: data.type === "public" ? "1" : "" });
         })
-        .catch(setError);
+        .catch((err) => { if (!signal.aborted) setError(err); });
     }
+    return () => controller.abort();
   }, [classId, id]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });

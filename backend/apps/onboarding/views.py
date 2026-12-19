@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.serializers import UserSerializer
+from apps.puzzles.serializers import TaskSummarySerializer
 
 from . import services
 from .models import Experience, Goal, OnboardingTest
@@ -37,7 +38,10 @@ def state(request):
             tasks.append(
                 {
                     "id": link.task.id,
-                    "title": link.task.title,
+                    "title": TaskSummarySerializer(
+                        link.task,
+                        context={"results": {link.task_id: link.attempt.status if link.attempt else None}},
+                    ).data["title"],
                     "difficulty": link.task.difficulty,
                     "result": link.attempt.status if link.attempt else None,
                 }

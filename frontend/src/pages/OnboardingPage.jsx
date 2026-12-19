@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
@@ -26,6 +26,7 @@ function Choice({ name, options, value, onChange, legend }) {
 }
 
 function Questionnaire({ state, onState }) {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const [answers, setAnswers] = useState({ experience: "", goal: "" });
   const [error, setError] = useState(null);
@@ -35,9 +36,12 @@ function Questionnaire({ state, onState }) {
     setBusy(true);
     setError(null);
     try {
-      onState(await api(path, { method: "POST", body }));
+      const next = await api(path, { method: "POST", body });
+      onState(next);
+      if (next.status === "skipped" && !next.test) navigate("/", { replace: true });
     } catch (err) {
       setError(err);
+    } finally {
       setBusy(false);
     }
   }
@@ -161,7 +165,11 @@ export default function OnboardingPage() {
   }
 
   useEffect(() => {
-    api("/onboarding/").then(apply).catch(setError);
+    let active = true;
+    api("/onboarding/")
+      .then((data) => active && apply(data))
+      .catch((err) => active && setError(err));
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

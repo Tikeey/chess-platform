@@ -37,6 +37,11 @@ services:
       - ./backend:/app
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health/', timeout=2)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
     depends_on:
       db:
         condition: service_healthy
@@ -52,7 +57,8 @@ services:
     ports:
       - "5173:5173"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   # The single source of truth. It survives rebuilds and `docker compose down`;

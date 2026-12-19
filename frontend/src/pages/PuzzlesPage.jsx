@@ -130,6 +130,9 @@ export default function PuzzlesPage() {
                       ) : (
                         <span className="muted">—</span>
                       )}
+                      {task.can_resume && (
+                        <> · <Link to={`/puzzles/${task.id}`}>{t("puzzles.resumeAttempt")}</Link></>
+                      )}
                     </td>
                   </tr>
                 ))}

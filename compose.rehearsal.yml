@@ -1,0 +1,22 @@
+# Run with -p chess-rehearsal -f docker-compose.yml -f compose.rehearsal.yml.
+# No host ports, existing database, backup mounts or external network.
+name: chess-rehearsal
+services:
+  db:
+    volumes: !override
+      - rehearsal_data:/var/lib/postgresql/data
+  backend:
+    image: chess-platform-backend
+    environment:
+      CHESS_REHEARSAL: "1"
+    ports: !reset []
+  frontend:
+    image: chess-platform-frontend
+    ports: !reset []
+    environment:
+      npm_config_offline: "true"
+networks:
+  default:
+    internal: true
+volumes:
+  rehearsal_data:

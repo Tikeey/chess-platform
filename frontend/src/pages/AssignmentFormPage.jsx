@@ -29,8 +29,10 @@ export default function AssignmentFormPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     if (id) {
-      api(`/assignments/${id}/`)
+      api(`/assignments/${id}/`, { signal })
         .then((assignment) => {
           setClassroom(assignment.classroom);
           setForm({
@@ -41,15 +43,16 @@ export default function AssignmentFormPage() {
           });
           setTasks(assignment.tasks);
         })
-        .catch(setError);
+        .catch((err) => { if (!signal.aborted) setError(err); });
     } else {
-      api(`/classes/${classId}/`)
+      api(`/classes/${classId}/`, { signal })
         .then((data) => {
           setClassroom(data);
           setForm({ title: "", description: "", due_at: defaultDue() });
         })
-        .catch(setError);
+        .catch((err) => { if (!signal.aborted) setError(err); });
     }
+    return () => controller.abort();
   }, [classId, id]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });

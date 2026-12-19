@@ -55,7 +55,7 @@ class OnboardingTask(models.Model):
     """A test puzzle; `attempt` is the user's first attempt at it, the one that counts."""
 
     test = models.ForeignKey(OnboardingTest, on_delete=models.CASCADE, related_name="test_tasks")
-    task = models.ForeignKey("puzzles.Task", on_delete=models.CASCADE, related_name="+")
+    task = models.ForeignKey("puzzles.Task", on_delete=models.PROTECT, related_name="placement_tasks")
     position = models.PositiveSmallIntegerField()
     attempt = models.OneToOneField(
         "puzzles.Attempt", on_delete=models.SET_NULL, null=True, blank=True, related_name="onboarding_task"

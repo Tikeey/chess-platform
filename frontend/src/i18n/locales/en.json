@@ -4,6 +4,7 @@
     "tagline": "Learn chess freely and step by step: classes, puzzles and ratings."
   },
   "language": {
+    "saveFailed": "Could not save the language. Try again.",
     "label": "Language"
   },
   "nav": {
@@ -17,6 +18,7 @@
     "admin": "Admin panel"
   },
   "common": {
+    "retry": "Retry",
     "loading": "Loading…",
     "sending": "Sending…",
     "cancel": "Cancel",
@@ -173,6 +175,7 @@
     }
   },
   "errors": {
+    "position_changed": "Position changed. Refresh the board.",
     "unknown": "Something went wrong. Please try again.",
     "network": "The server is not responding. Check your connection and try again.",
     "permission_denied": "You do not have access to this page.",
@@ -265,6 +268,9 @@
     "unknown": "Not determined yet"
   },
   "puzzles": {
+    "resumeAttempt": "Resume attempt",
+    "syncBoard": "Restore position",
+    "synced": "Position restored from the server.",
     "title": "Puzzles",
     "intro": "Your rating: {{rating}}. Only your first try at each puzzle is rated.",
     "next": "Next puzzle",
@@ -282,7 +288,7 @@
     "empty": "No puzzles here.",
     "puzzle": "Puzzle",
     "ratingLabel": "Rating",
-    "result": "Your result",
+    "result": "Best result",
     "result_solved": "Solved",
     "result_failed": "Failed",
     "result_in_progress": "Started",

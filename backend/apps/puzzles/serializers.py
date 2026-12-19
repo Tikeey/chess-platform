@@ -82,7 +82,7 @@ class AttemptSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Attempt
-        fields = ["id", "task", "status", "is_rated", "rating_delta", "fen", "created_at"]
+        fields = ["id", "task", "status", "is_rated", "rating_delta", "fen", "ply", "created_at"]
 
     def get_fen(self, attempt):
         return services.current_fen(attempt)
@@ -90,6 +90,7 @@ class AttemptSerializer(serializers.ModelSerializer):
 
 class MoveSerializer(serializers.Serializer):
     uci = serializers.CharField(max_length=5, min_length=4)
+    expected_ply = serializers.IntegerField(min_value=0, required=False)
 
 
 class TaskCreateSerializer(serializers.Serializer):

@@ -140,10 +140,28 @@ class PuzzleApiTests(TestCase):
         retry = self.start(self.task)
         self.assertNotEqual(retry["id"], attempt["id"])
         self.assertFalse(retry["is_rated"])
+        row = self.client.get("/api/puzzles/?status=failed").json()["results"][0]
+        self.assertEqual((row["my_result"], row["can_resume"]), ("failed", True))
         data = self.move(retry["id"], "a1a8").json()
         self.assertEqual(data["attempt"]["status"], "solved")
         self.assertIsNone(data["attempt"]["rating_delta"])
         self.assertEqual(data["rating"], 1484)
+        self.assertEqual(RatingEvent.objects.filter(user=self.user).count(), 1)
+
+    def test_recover_after_lost_move_response(self):
+        attempt = self.start(self.long_task)
+        url = f"/api/attempts/{attempt['id']}/moves/"
+        detail = f"/api/puzzles/{self.long_task.id}/"
+        move = {"uci": "f8h8", "expected_ply": 0}
+        first = self.client.post(url, move, format="json").json()["attempt"]
+        self.assertEqual(first["ply"], 2)
+        stale = self.client.post(url, move, format="json")
+        self.assertEqual((stale.status_code, stale.json()["code"]), (409, "position_changed"))
+        self.assertEqual(self.client.get(detail).json()["attempt"], first)
+        final = self.move(attempt["id"], "h8h7").json()["attempt"]
+        state = self.client.get(detail).json()
+        self.assertIsNone(state["attempt"])
+        self.assertEqual(state["last_finished"], final)
         self.assertEqual(RatingEvent.objects.filter(user=self.user).count(), 1)
 
     def test_start_resumes_open_attempt(self):

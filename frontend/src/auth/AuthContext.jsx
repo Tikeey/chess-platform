@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
-import { api } from "../api/client.js";
+import { api, timedApi } from "../api/client.js";
 import i18n, { changeLanguage } from "../i18n";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const { t } = useTranslation();
+  const [sessionError, setSessionError] = useState(false);
   // undefined = still loading, null = anonymous, object = logged-in user.
   const [user, setUser] = useState(undefined);
 
@@ -17,9 +20,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    api("/auth/me/")
-      .then((data) => applyUser(data.user))
-      .catch(() => setUser(null));
+    let active = true;
+    timedApi("/auth/me/")
+      .then((data) => active && applyUser(data.user))
+      .catch(() => active && setSessionError(true));
+    return () => { active = false; };
   }, [applyUser]);
 
   const login = useCallback(
@@ -51,14 +56,11 @@ export function AuthProvider({ children }) {
   // Switches the UI language and, for a logged-in user, saves it to the profile.
   const setLanguage = useCallback(
     async (code) => {
-      await changeLanguage(code);
-      if (!user) return;
-      try {
-        const data = await api("/auth/me/", { method: "PATCH", body: { language: code } });
-        setUser(data.user);
-      } catch {
-        // The UI already switched; the profile will catch up next time.
+      if (user) {
+        await timedApi("/auth/me/", { method: "PATCH", body: { language: code } });
+        setUser((current) => current?.id === user.id ? { ...current, language: code } : current);
       }
+      await changeLanguage(code);
     },
     [user],
   );
@@ -76,6 +78,14 @@ export function AuthProvider({ children }) {
     [user, login, register, logout, setLanguage, updateProgress, updateUser],
   );
 
+  if (sessionError) {
+    return (
+      <main className="card">
+        <p role="alert">{t("errors.network")}</p>
+        <button className="button" onClick={() => window.location.reload()}>{t("common.retry")}</button>
+      </main>
+    );
+  }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

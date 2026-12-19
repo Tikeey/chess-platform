@@ -36,6 +36,7 @@ export function changeLanguage(code) {
 
 i18n.on("languageChanged", (lng) => {
   document.documentElement.lang = lng;
+  document.title = i18n.t("app.name");
 });
 
 i18n.use(initReactI18next).init({

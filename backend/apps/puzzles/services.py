@@ -86,7 +86,7 @@ def _finish(attempt, solved):
 
 
 @transaction.atomic
-def play_move(user, attempt_id, uci):
+def play_move(user, attempt_id, uci, expected_ply=None):
     """Check one student move. Returns (attempt, correct, reply_uci_or_None).
 
     The first wrong move fails the attempt. After a correct move the server plays
@@ -102,6 +102,8 @@ def play_move(user, attempt_id, uci):
         raise NotFound()
     if attempt.status != Attempt.Status.IN_PROGRESS:
         raise Conflict(code="attempt_finished")
+    if expected_ply is not None and expected_ply != attempt.ply:
+        raise Conflict(code="position_changed")
     if attempt.is_rated:
         _check_no_running_test(user)
 

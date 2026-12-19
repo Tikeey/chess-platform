@@ -10,11 +10,15 @@ function readCookie(name) {
 }
 
 let csrfReady = null;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 function ensureCsrfCookie() {
   if (readCookie("csrftoken")) return Promise.resolve();
   if (!csrfReady) {
-    csrfReady = fetch("/api/csrf/", { credentials: "same-origin" }).finally(() => {
+    csrfReady = fetch("/api/csrf/", {
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }).finally(() => {
       csrfReady = null;
     });
   }
@@ -29,7 +33,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", body, headers = {} } = {}) {
+export function timedApi(path, options = {}) {
+  return api(path, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+}
+
+export async function api(path, { method = "GET", body, headers = {}, signal } = {}) {
   const upper = method.toUpperCase();
   const finalHeaders = { Accept: "application/json", ...headers };
 
@@ -45,6 +53,7 @@ export async function api(path, { method = "GET", body, headers = {} } = {}) {
   }
 
   const response = await fetch(`/api${path}`, {
+    signal,
     method: upper,
     headers: finalHeaders,
     body: payload,

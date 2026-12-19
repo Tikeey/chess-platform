@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 
 from apps.classes import services as classes
 from apps.classes.serializers import UserNameSerializer
-from apps.puzzles.serializers import TaskSummarySerializer
+from apps.puzzles.serializers import task_summaries
 
 from . import services
 from .serializers import AssignmentWriteSerializer
@@ -52,7 +52,7 @@ def assignment_data(request, assignment, with_tasks=False):
         data["my_progress"] = services.summary(cells, user.id, ids)
     if with_tasks:
         tasks = [link.task for link in assignment.assignment_tasks.select_related("task")]
-        rows = TaskSummarySerializer(tasks, many=True).data
+        rows = task_summaries(user, tasks)
         for row in rows:
             row["result"] = None if manage else _cell(cells[(user.id, row["id"])])
         data["tasks"] = rows

@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
 from apps.accounts.models import User
+from apps.accounts.serializers import check_username
 from apps.classes.models import Classroom, Lesson
 from apps.puzzles.models import Task
 from apps.puzzles.serializers import TaskCreateSerializer
@@ -51,6 +52,7 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
         return others.exists()
 
     def validate_username(self, value):
+        check_username(value)
         if self._taken(username__iexact=value):
             raise serializers.ValidationError("Username is taken.", code="username_taken")
         return value

@@ -17,21 +17,27 @@ from .serializers import (
     MoveSerializer,
     TaskCreateSerializer,
     TaskDetailSerializer,
-    TaskSummarySerializer,
+    task_summaries,
 )
 
-RESULT_ORDER = {"in_progress": 0, "failed": 1, "solved": 2}
 
+def task_detail(user, task):
+    """The puzzle page: the task, the user's open attempt (if any) and whether the next
+    attempt would be rated."""
+    results = services.results_for(user, [task.id])
+    open_attempt = Attempt.objects.filter(
+        user=user, task=task, status=Attempt.Status.IN_PROGRESS
+    ).select_related("task").first()
+    # Imported here: the onboarding app depends on puzzles.
+    from apps.onboarding.services import open_test_task
 
-def results_for(user, task_ids):
-    """The user's best result per task: solved > failed > in_progress."""
-    results = {}
-    for task_id, result in Attempt.objects.filter(user=user, task_id__in=task_ids).values_list(
-        "task_id", "status"
-    ):
-        if RESULT_ORDER[result] >= RESULT_ORDER.get(results.get(task_id), -1):
-            results[task_id] = result
-    return results
+    return {
+        **TaskDetailSerializer(task, context={"results": results}).data,
+        "attempt": AttemptSerializer(open_attempt).data if open_attempt else None,
+        "is_rated": open_attempt.is_rated
+        if open_attempt
+        else services.counts_for_rating(user, task) and open_test_task(user, task) is None,
+    }
 
 
 class TaskPagination(PageNumberPagination):
@@ -43,7 +49,6 @@ class TaskListView(ListCreateAPIView):
     POST: a teacher or admin creates a puzzle."""
 
     pagination_class = TaskPagination
-    serializer_class = TaskSummarySerializer
 
     def get_permissions(self):
         if self.request.method == "POST":
@@ -71,28 +76,29 @@ class TaskListView(ListCreateAPIView):
             queryset = queryset.filter(attempts__user=user, attempts__status="solved")
         elif result == "failed":
             # Tried and never solved.
-            queryset = queryset.filter(attempts__user=user, attempts__status="failed").exclude(
-                attempts__user=user, attempts__status="solved"
-            )
+            # Subqueries: exclude() with two attempts__ conditions would match different
+            # attempts, so a puzzle solved by somebody else would disappear too.
+            own = Attempt.objects.filter(user=user)
+            queryset = queryset.filter(
+                pk__in=own.filter(status=Attempt.Status.FAILED).values("task_id")
+            ).exclude(pk__in=own.filter(status=Attempt.Status.SOLVED).values("task_id"))
         return queryset.distinct()
 
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.get_queryset())
-        context = {"results": results_for(request.user, [task.id for task in page])}
-        return self.get_paginated_response(TaskSummarySerializer(page, many=True, context=context).data)
+        return self.get_paginated_response(task_summaries(request.user, page))
 
     def create(self, request, *args, **kwargs):
         serializer = TaskCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         task = services.create_task(request.user, **serializer.validated_data)
-        return Response(TaskDetailSerializer(task).data, status=status.HTTP_201_CREATED)
+        return Response(task_detail(request.user, task), status=status.HTTP_201_CREATED)
 
 
 class TaskDetailView(APIView):
     def get(self, request, pk):
         task = get_object_or_404(Task, pk=pk)
-        context = {"results": results_for(request.user, [task.id])}
-        return Response(TaskDetailSerializer(task, context=context).data)
+        return Response(task_detail(request.user, task))
 
 
 class NextTaskView(APIView):
@@ -100,7 +106,7 @@ class NextTaskView(APIView):
 
     def get(self, request):
         task = services.pick_next_task(request.user)
-        return Response({"task": TaskSummarySerializer(task).data if task else None})
+        return Response({"task": task_summaries(request.user, [task])[0] if task else None})
 
 
 class StartAttemptView(APIView):
@@ -132,12 +138,14 @@ class AttemptMoveView(APIView):
         attempt, correct, reply = services.play_move(
             request.user, pk, serializer.validated_data["uci"]
         )
-        request.user.refresh_from_db(fields=["rating"])
+        request.user.refresh_from_db(fields=["rating", "onboarding"])
         return Response(
             {
                 "correct": correct,
                 "reply": reply,
                 "attempt": AttemptSerializer(attempt).data,
                 "rating": request.user.rating,
+                "level": request.user.level,
+                "onboarding": request.user.onboarding,
             }
         )

@@ -6,6 +6,9 @@
   at each counts; a failed one is a mistake. Test attempts are never Elo-rated.
 - When all three are finished: rating changes by -ONBOARDING_PENALTY per mistake (from
   RATING_START, so 900..1500), written to the ledger with reason "onboarding".
+- While the test is running, rated puzzles are blocked, so the result is always 900..1500.
+- Without the test the level is unknown (`User.level` is None). The first rated puzzle closes
+  the test ("calibrating"); after LEVEL_MIN_RATED rated puzzles the rating decides the level.
 - The questionnaire (experience, goal) is stored and only drives course recommendations.
 """
 import random
@@ -18,7 +21,7 @@ from apps.accounts.models import OnboardingStatus, User
 from apps.classes.models import Classroom
 from apps.core.exceptions import Conflict
 from apps.puzzles.models import Attempt, Task
-from apps.rating.levels import level_for
+from apps.rating.levels import BEGINNER, level_for
 from apps.rating.models import RatingEvent
 from apps.rating.services import apply_change
 
@@ -35,6 +38,12 @@ def can_start(user):
         and not OnboardingTest.objects.filter(user=user).exists()
         and not RatingEvent.objects.filter(user=user, reason=RatingEvent.Reason.PUZZLE).exists()
     )
+
+
+def test_is_running(user):
+    return OnboardingTest.objects.filter(
+        user=user, status=OnboardingTest.Status.IN_PROGRESS
+    ).exists()
 
 
 def _pick_tasks(user):
@@ -97,6 +106,9 @@ def link_attempt(test_task, attempt):
 
 def attempt_finished(attempt):
     """Called when any attempt finishes; completes the test after its third puzzle."""
+    if attempt.is_rated:
+        _calibrate(attempt.user_id)
+        return
     test_task = OnboardingTask.objects.filter(attempt=attempt).select_related("test").first()
     if test_task is None:
         return
@@ -122,8 +134,22 @@ def attempt_finished(attempt):
     User.objects.filter(pk=test.user_id).update(onboarding=OnboardingStatus.DONE)
 
 
+def _calibrate(user_id):
+    user = User.objects.get(pk=user_id)
+    if user.onboarding == OnboardingStatus.DONE:
+        return
+    rated = RatingEvent.objects.filter(user=user, reason=RatingEvent.Reason.PUZZLE).count()
+    user.onboarding = (
+        OnboardingStatus.DONE
+        if rated >= settings.LEVEL_MIN_RATED
+        else OnboardingStatus.CALIBRATING
+    )
+    user.save(update_fields=["onboarding"])
+
+
 def recommended_courses(level, goal=None):
-    """Public courses for this level first, then ones matching the goal."""
+    """Courses for beginners while the level is unknown. Public courses for this level first, then ones matching the goal."""
+    level = level or BEGINNER
     keyword = GOAL_KEYWORDS.get(goal, "")
 
     def score(course):

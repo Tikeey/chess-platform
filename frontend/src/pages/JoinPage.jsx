@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 
 // /join/:code — the invite link of a private class. Joining creates a request
@@ -11,6 +12,7 @@ import FormErrors from "../components/FormErrors.jsx";
 export default function JoinPage() {
   const { code } = useParams();
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,16 @@ export default function JoinPage() {
               )}
             </>
           )}
-          {status === "pending" && <p>{t("join.pendingText")}</p>}
+          {status === "pending" && (
+            <>
+              <p>{t("join.pendingText")}</p>
+              {user.onboarding === "pending" && (
+                <Link className="button" to="/onboarding">
+                  {t("onboarding.takeTest")}
+                </Link>
+              )}
+            </>
+          )}
           {(status === "approved" || status === "owner") && (
             <Link className="button" to={`/classes/${preview.id}`}>
               {t("join.open")}

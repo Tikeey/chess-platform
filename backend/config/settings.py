@@ -132,6 +132,7 @@ ONBOARDING_BANDS = [(900, 1100), (1300, 1500), (1700, 1900)]
 ONBOARDING_PENALTY = 200
 LEVEL_INTERMEDIATE_FROM = 1200
 LEVEL_ADVANCED_FROM = 1400
+LEVEL_MIN_RATED = 10  # without the placement test, the level is unknown before this many rated puzzles
 
 # Search (CLAUDE.md 7): shortest useful query, longest accepted, results per type.
 SEARCH_MIN_QUERY = 2

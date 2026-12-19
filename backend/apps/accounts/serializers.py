@@ -26,6 +26,13 @@ class PublicUserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+def check_username(value):
+    """No "@": people log in by username or email, so a username must never look like
+    somebody's email address."""
+    if "@" in value:
+        raise serializers.ValidationError("No @ in usernames.", code="username_has_at")
+
+
 class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150, validators=[UnicodeUsernameValidator()])
     email = serializers.EmailField(max_length=254)
@@ -33,6 +40,7 @@ class RegisterSerializer(serializers.Serializer):
     language = serializers.ChoiceField(choices=User.Language.choices, required=False)
 
     def validate_username(self, value):
+        check_username(value)
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("Username is taken.", code="username_taken")
         return value

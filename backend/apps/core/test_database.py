@@ -18,6 +18,7 @@ from apps.classes.tests import make_user
 from apps.core.exceptions import api_exception_handler
 from apps.core.uniqueness import number_duplicate_titles
 from apps.puzzles.models import Task
+from apps.rating.models import RatingEvent
 
 
 def seed(**options):
@@ -53,6 +54,35 @@ class SeedTests(TestCase):
         make_user("real")
         seed()
         self.assertEqual(User.objects.count(), 1)
+
+
+class DemoActivityTests(TestCase):
+    def refresh(self):
+        call_command("refresh_demo_activity", stdout=StringIO())
+
+    def test_adds_activity_for_demo_students_only(self):
+        seed()
+        real = make_user("lena2")
+        long_ago = timezone.now() - timedelta(days=30)
+        RatingEvent.objects.update(created_at=long_ago)
+        before = RatingEvent.objects.count()
+
+        self.refresh()
+
+        fresh = RatingEvent.objects.filter(created_at__gt=long_ago + timedelta(days=1))
+        self.assertEqual(
+            set(fresh.values_list("user__username", flat=True)),
+            {"aigerim", "dmitry", "sofia", "arman", "lena"},
+        )
+        self.assertEqual(RatingEvent.objects.count(), before + fresh.count())
+        self.assertFalse(RatingEvent.objects.filter(user=real).exists())
+        for user in User.objects.filter(email__endswith="@demo.local"):
+            total = sum(user.rating_events.values_list("delta", flat=True))
+            self.assertEqual(user.rating, 1500 + total)  # the ledger still adds up
+
+        count = RatingEvent.objects.count()
+        self.refresh()  # already active: nothing more
+        self.assertEqual(RatingEvent.objects.count(), count)
 
 
 class SeedResetTests(TransactionTestCase):

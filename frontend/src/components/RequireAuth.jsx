@@ -10,7 +10,7 @@ export default function RequireAuth({ roles }) {
   const { t } = useTranslation();
 
   if (loading) return <p className="muted">{t("common.loading")}</p>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (roles && !roles.includes(user.role)) {
     return (
       <section>

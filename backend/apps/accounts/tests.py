@@ -72,6 +72,20 @@ class RegisterTests(TestCase):
         self.assertIn("password_entirely_numeric", codes)
 
 
+class UsernameIsNotAnEmailTests(TestCase):
+    def test_at_sign_is_refused(self):
+        data = {"username": "victim@example.com", "email": "x@example.com", "password": STRONG_PASSWORD}
+        response = self.client.post(reverse("register"), data, content_type="application/json")
+        self.assertEqual(response.json()["fields"], {"username": ["username_has_at"]})
+
+    def test_email_owner_wins_over_an_old_username(self):
+        User.objects.create_user("victim@example.com", "x@example.com", "other-pass-123")
+        User.objects.create_user("victim", "victim@example.com", STRONG_PASSWORD)
+        data = {"login": "victim@example.com", "password": STRONG_PASSWORD}
+        response = self.client.post(reverse("login"), data, content_type="application/json")
+        self.assertEqual(response.json()["user"]["username"], "victim")
+
+
 class LoginLogoutTests(TestCase):
     def setUp(self):
         self.client = APIClient()

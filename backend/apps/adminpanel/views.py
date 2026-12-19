@@ -9,14 +9,14 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.classes.models import Classroom, Lesson, Membership
+from apps.puzzles import services as puzzles
 from apps.puzzles.models import Task
+from apps.puzzles.serializers import TaskManageSerializer, TaskUpdateSerializer
 
 from . import services
 from .serializers import (
     AdminClassSerializer,
     AdminLessonSerializer,
-    AdminTaskSerializer,
-    AdminTaskWriteSerializer,
     AdminUserSerializer,
     AdminUserWriteSerializer,
 )
@@ -128,37 +128,30 @@ class LessonListView(AdminView):
         )
 
 
-def tasks_queryset():
-    return Task.objects.select_related("created_by").annotate(
-        attempts_count=Count("attempts", distinct=True),
-        used_count=Count("lesson_tasks", distinct=True) + Count("assignment_tasks", distinct=True),
-    )
-
-
 class TaskListView(AdminView):
     """GET ?q=&source=&page=. Create uses POST /api/puzzles/."""
 
     def get(self, request):
         queryset = services.search_filter(
-            tasks_queryset(), request.query_params.get("q"), "title", "themes", "source_id"
+            puzzles.managed_tasks(), request.query_params.get("q"), "title", "themes", "source_id"
         )
         source = self.choice("source", Task.Source.values)
         if source:
             queryset = queryset.filter(source=source)
-        return self.paginated(queryset.order_by("difficulty", "id"), AdminTaskSerializer)
+        return self.paginated(queryset.order_by("difficulty", "id"), TaskManageSerializer)
 
 
 class TaskDetailView(AdminView):
     def get(self, request, pk):
-        return Response(AdminTaskSerializer(get_object_or_404(tasks_queryset(), pk=pk)).data)
+        return Response(TaskManageSerializer(get_object_or_404(puzzles.managed_tasks(), pk=pk)).data)
 
     def patch(self, request, pk):
         task = get_object_or_404(Task, pk=pk)
-        serializer = AdminTaskWriteSerializer(data=request.data, partial=True)
+        serializer = TaskUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        services.update_task(task, **serializer.validated_data)
-        return Response(AdminTaskSerializer(tasks_queryset().get(pk=pk)).data)
+        puzzles.update_task(task, **serializer.validated_data)
+        return Response(TaskManageSerializer(puzzles.managed_tasks().get(pk=pk)).data)
 
     def delete(self, request, pk):
-        services.delete_task(get_object_or_404(Task, pk=pk))
+        puzzles.delete_task(get_object_or_404(Task, pk=pk))
         return Response(status=status.HTTP_204_NO_CONTENT)

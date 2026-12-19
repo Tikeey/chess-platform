@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
@@ -15,6 +15,7 @@ from .models import AccessTier, TeacherRequest, User
 from .permissions import IsPlatformAdmin
 from .serializers import (
     LoginSerializer,
+    PasswordChangeSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
     TeacherRequestSerializer,
@@ -89,6 +90,17 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"user": UserSerializer(request.user).data})
+
+
+class PasswordChangeView(APIView):
+    def post(self, request):
+        serializer = PasswordChangeSerializer(data=request.data, context={"user": request.user})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.save(update_fields=["password"])
+        # Django ends every other session of this user; keep the current one.
+        update_session_auth_hash(request, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MyTeacherRequestView(APIView):

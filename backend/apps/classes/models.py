@@ -112,6 +112,22 @@ class Lesson(models.Model):
         return self.title
 
 
+class LessonRead(models.Model):
+    """A student marked a lesson without puzzles as read. A lesson with puzzles needs no
+    mark: it is done when every puzzle is solved."""
+
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="reads")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lesson_reads"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["lesson", "user"], name="one_read_per_lesson")
+        ]
+
+
 class LessonTask(models.Model):
     lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="lesson_tasks")
     task = models.ForeignKey("puzzles.Task", on_delete=models.CASCADE, related_name="lesson_tasks")

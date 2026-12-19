@@ -7,8 +7,6 @@ from rest_framework.exceptions import ErrorDetail
 from apps.accounts.models import User
 from apps.accounts.serializers import check_username
 from apps.classes.models import Classroom, Lesson
-from apps.puzzles.models import Task
-from apps.puzzles.serializers import TaskCreateSerializer
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
@@ -105,35 +103,3 @@ class AdminLessonSerializer(serializers.ModelSerializer):
 
     def get_classroom(self, lesson):
         return {"id": lesson.classroom_id, "title": lesson.classroom.title, "type": lesson.classroom.type}
-
-
-class AdminTaskSerializer(serializers.ModelSerializer):
-    """Admins see the solution: they edit puzzles."""
-
-    solution = serializers.SerializerMethodField()
-    themes = serializers.SerializerMethodField()
-    created_by = serializers.CharField(source="created_by.username", default=None, read_only=True)
-    attempts_count = serializers.IntegerField(read_only=True, default=0)
-    used_count = serializers.IntegerField(read_only=True, default=0)
-
-    class Meta:
-        model = Task
-        fields = [
-            "id", "title", "difficulty", "position_fen", "solution", "themes", "source",
-            "source_id", "source_url", "created_by", "created_at", "attempts_count", "used_count",
-        ]
-
-    def get_solution(self, task):
-        return task.solution_moves.split()
-
-    def get_themes(self, task):
-        return task.theme_list
-
-
-class AdminTaskWriteSerializer(TaskCreateSerializer):
-    """Same checks as the teacher form; every field optional for PATCH."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.required = False

@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.assignments.models import Assignment
 from apps.puzzles.models import Attempt, Task
 from apps.rating.models import RatingEvent
@@ -72,6 +73,8 @@ class LeaderboardTests(TestCase):
         self.teacher = make_user("teacher", "teacher")
         self.a, self.b, self.c, self.d = (make_user(n) for n in ("anna", "bob", "carl", "dana"))
         self.outsider = make_user("outsider")
+        # Everybody has passed the placement test, so their level is known.
+        User.objects.update(onboarding="done")
         self.club = Classroom.objects.create(
             title="Club", type="private", owner=self.teacher, join_code="ABCD2345"
         )
@@ -110,6 +113,20 @@ class LeaderboardTests(TestCase):
         club = data[1]
         self.assertEqual((club["can_open"], club["is_mine"], club["owner"]["username"]), (False, False, "teacher"))
         self.assertNotIn("members", club)
+
+    def test_member_without_a_level_has_no_place(self):
+        # bob skipped the test: his 1600 says little, so it must not beat tested members.
+        User.objects.filter(pk=self.b.pk).update(onboarding="calibrating")
+        data = client_for(self.a).get(f"/api/classes/{self.club.id}/leaderboard/").json()
+        rows = [(r["rank"], r["user"]["username"], r["level_known"]) for r in data["members"]]
+        self.assertEqual(rows, [(1, "anna", True), (2, "carl", True), (None, "bob", False)])
+
+        rated_event(self.a, -200)  # anna 1400; with bob the average would be 1500
+        ranking = client_for(self.a).get("/api/classes/ranking/").json()["classes"]
+        club = next(r for r in ranking if r["title"] == "Club")
+        self.assertEqual((club["average_rating"], club["active_count"], club["members_count"]), (1400, 1, 3))
+        card = client_for(self.outsider).get(f"/api/classes/{self.club.id}/").json()
+        self.assertEqual(card["average_rating"], 1400)
 
     def test_ranking_marks_my_classes(self):
         data = client_for(self.a).get("/api/classes/ranking/").json()["classes"]

@@ -7,6 +7,7 @@ import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import FormField from "../components/FormField.jsx";
+import PasswordCard from "../components/PasswordCard.jsx";
 import { LANGUAGES } from "../i18n";
 import { formatDate } from "../utils/format.js";
 
@@ -118,12 +119,19 @@ export default function ProfilePage() {
               </>
             )}
           </dd>
-          <dt>{t("premium.planLabel")}</dt>
-          <dd>
-            {t(`premium.plans.${user.access_tier}`)}
-            {" · "}
-            <Link to="/premium">{user.access_tier === "premium" ? t("premium.manage") : t("premium.upgradeShort")}</Link>
-          </dd>
+          {/* Teachers and admins join any class without Premium (6.9). */}
+          {(user.role === "student" || user.access_tier === "premium") && (
+            <>
+              <dt>{t("premium.planLabel")}</dt>
+              <dd>
+                {t(`premium.plans.${user.access_tier}`)}
+                {" · "}
+                <Link to="/premium">
+                  {user.access_tier === "premium" ? t("premium.manage") : t("premium.upgradeShort")}
+                </Link>
+              </dd>
+            </>
+          )}
           <dt>{t("language.label")}</dt>
           <dd>{languageLabel}</dd>
           <dt>{t("profile.memberSince")}</dt>
@@ -138,6 +146,7 @@ export default function ProfilePage() {
           <p>{t("teacherRequest.alreadyTeacher")}</p>
         </div>
       )}
+      <PasswordCard />
     </section>
   );
 }

@@ -5,7 +5,7 @@ from apps.accounts.models import User
 from apps.puzzles.models import Task
 from apps.puzzles.serializers import task_summaries
 
-from . import services
+from . import leaderboard, services
 from .models import Classroom, Lesson, Membership
 
 MAX_LESSON_TASKS = 20
@@ -19,45 +19,108 @@ class UserNameSerializer(serializers.ModelSerializer):
         fields = ["id", "username"]
 
 
+class MemberUserSerializer(serializers.ModelSerializer):
+    """A member as the class owner sees them: the level helps to decide on a request."""
+
+    level = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "rating", "level"]
+
+
 def with_counts(queryset):
     return queryset.select_related("owner").annotate(
         members_count=Count(
             "memberships", filter=Q(memberships__status=Membership.Status.APPROVED), distinct=True
         ),
+        pending_count=Count(
+            "memberships", filter=Q(memberships__status=Membership.Status.PENDING), distinct=True
+        ),
         lessons_count=Count("lessons", distinct=True),
     )
 
 
+def classrooms_data(user, queryset):
+    """The cards of several classes as `user` sees them, with a fixed number of queries."""
+    from apps.accounts.services import needs_premium
+
+    # Explicit order: Django drops Meta.ordering in queries with GROUP BY.
+    classrooms = list(with_counts(queryset).order_by("title", "id"))
+    context = {
+        "user": user,
+        "needs_premium": needs_premium(user),
+        "memberships": {
+            membership.classroom_id: membership
+            for membership in Membership.objects.filter(user=user, classroom__in=classrooms)
+        },
+        "stats": leaderboard.class_stats([classroom.id for classroom in classrooms]),
+    }
+    return ClassroomSerializer(classrooms, many=True, context=context).data
+
+
 class ClassroomSerializer(serializers.ModelSerializer):
+    """The card of a class. Every logged-in user may see it, so nothing from inside a
+    private class belongs here; build it with `classrooms_data`."""
+
     owner = UserNameSerializer(read_only=True)
     members_count = serializers.IntegerField(read_only=True, default=0)
     lessons_count = serializers.IntegerField(read_only=True, default=0)
     my_status = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
     join_code = serializers.SerializerMethodField()
+    can_open = serializers.SerializerMethodField()
+    premium_required = serializers.SerializerMethodField()
+    retry_at = serializers.SerializerMethodField()
+    pending_count = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
 
     class Meta:
         model = Classroom
         fields = [
             "id", "title", "description", "type", "level", "owner", "join_code",
-            "members_count", "lessons_count", "my_status", "can_manage", "created_at",
+            "members_count", "lessons_count", "average_rating", "my_status", "can_open",
+            "premium_required", "retry_at", "can_manage", "pending_count", "created_at",
         ]
 
-    def _user(self):
-        return self.context["request"].user
-
     def get_my_status(self, classroom):
-        statuses = self.context.get("statuses")
-        if statuses is not None:
-            return "owner" if classroom.owner_id == self._user().pk else statuses.get(classroom.id)
-        return services.membership_status(self._user(), classroom)
+        if classroom.owner_id == self.context["user"].pk:
+            return "owner"
+        membership = self.context["memberships"].get(classroom.id)
+        return membership.status if membership else None
 
     def get_can_manage(self, classroom):
-        return services.can_manage(self._user(), classroom)
+        return services.can_manage(self.context["user"], classroom)
 
     def get_join_code(self, classroom):
         # Only the people who invite students see the code.
-        return classroom.join_code if services.can_manage(self._user(), classroom) else None
+        return classroom.join_code if self.get_can_manage(classroom) else None
+
+    def get_can_open(self, classroom):
+        """False: only the card is visible (a private class the user is not a member of)."""
+        return (
+            classroom.is_public
+            or self.get_can_manage(classroom)
+            or self.get_my_status(classroom) == Membership.Status.APPROVED
+        )
+
+    def get_premium_required(self, classroom):
+        """The user has to upgrade before asking to join this class (6.9)."""
+        return (
+            self.context["needs_premium"]
+            and not self.get_can_open(classroom)
+            and self.get_my_status(classroom) != Membership.Status.PENDING
+        )
+
+    def get_retry_at(self, classroom):
+        membership = self.context["memberships"].get(classroom.id)
+        return services.retry_at(membership) if membership else None
+
+    def get_pending_count(self, classroom):
+        return classroom.pending_count if self.get_can_manage(classroom) else None
+
+    def get_average_rating(self, classroom):
+        return self.context["stats"][classroom.id]["average_rating"]
 
 
 class ClassroomWriteSerializer(serializers.ModelSerializer):
@@ -67,28 +130,8 @@ class ClassroomWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {"level": {"required": False}, "description": {"required": False}}
 
 
-class JoinPreviewSerializer(serializers.ModelSerializer):
-    """What a student sees before joining a private class by code."""
-
-    owner = UserNameSerializer(read_only=True)
-    my_status = serializers.SerializerMethodField()
-    premium_required = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Classroom
-        fields = ["id", "title", "description", "owner", "my_status", "premium_required"]
-
-    def get_my_status(self, classroom):
-        return services.membership_status(self.context["request"].user, classroom)
-
-    def get_premium_required(self, classroom):
-        from apps.accounts.services import needs_premium
-
-        return needs_premium(self.context["request"].user)
-
-
 class MembershipSerializer(serializers.ModelSerializer):
-    user = UserNameSerializer(read_only=True)
+    user = MemberUserSerializer(read_only=True)
 
     class Meta:
         model = Membership
@@ -104,13 +147,13 @@ class LessonListSerializer(serializers.ModelSerializer):
         fields = ["id", "title", "level_no", "position", "tasks_count", "done"]
 
     def get_done(self, lesson):
-        # None when the lesson has no puzzles (nothing to complete).
-        return self.context.get("progress", {}).get(lesson.id)
+        return self.context.get("progress", {}).get(lesson.id, False)
 
 
 class LessonDetailSerializer(serializers.ModelSerializer):
     classroom = serializers.SerializerMethodField()
     tasks = serializers.SerializerMethodField()
+    done = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
     previous_id = serializers.SerializerMethodField()
     next_id = serializers.SerializerMethodField()
@@ -119,7 +162,7 @@ class LessonDetailSerializer(serializers.ModelSerializer):
         model = Lesson
         fields = [
             "id", "title", "content", "level_no", "position", "classroom", "tasks",
-            "can_manage", "previous_id", "next_id",
+            "done", "can_manage", "previous_id", "next_id",
         ]
 
     def _user(self):
@@ -132,6 +175,9 @@ class LessonDetailSerializer(serializers.ModelSerializer):
     def get_tasks(self, lesson):
         tasks = [link.task for link in lesson.lesson_tasks.select_related("task")]
         return task_summaries(self._user(), tasks)
+
+    def get_done(self, lesson):
+        return services.lesson_progress(self._user(), [lesson])[lesson.id]
 
     def get_can_manage(self, lesson):
         return services.can_manage(self._user(), lesson.classroom)

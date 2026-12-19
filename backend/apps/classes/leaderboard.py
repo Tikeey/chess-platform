@@ -2,10 +2,13 @@
 
 - A class leaderboard ranks the approved members of one class by their global rating.
 - Classes are compared by the average rating of their *active* members: approved
-  members with at least one rated puzzle attempt in the last ACTIVE_MEMBER_DAYS days.
-  Classes without active members come last, without an average.
-- Every class is listed with its title and teacher, private ones too (decided
-  2026-12-08); a private class's members and pages stay hidden from outsiders.
+  members with a known level and at least one rated puzzle attempt in the last
+  ACTIVE_MEMBER_DAYS days. Classes without active members come last, without an average.
+- A member whose level is not known yet (no placement test, few rated puzzles) is listed
+  last without a place: their rating is still the starting 1500, and skipping the test
+  must not be better than taking it.
+- Every class is listed, private ones too; what is inside a private class stays hidden
+  from outsiders.
 """
 from datetime import timedelta
 
@@ -13,6 +16,7 @@ from django.conf import settings
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.accounts.models import OnboardingStatus
 from apps.rating.models import RatingEvent
 
 from .models import Classroom, Membership
@@ -64,31 +68,52 @@ def class_leaderboard(classroom):
             "rating": user.rating,
             "active": user.id in active,
             "class_points": points.get(user.id, 0),
+            "level_known": user.level is not None,
+            "rank": None,
         }
         for user in sorted(members, key=lambda u: (-u.rating, u.username.lower()))
     ]
-    return add_ranks(rows, key=lambda row: row["rating"])
+    ranked = [row for row in rows if row["level_known"]]
+    unranked = [row for row in rows if not row["level_known"]]
+    return add_ranks(ranked, key=lambda row: row["rating"]) + unranked
+
+
+def class_stats(class_ids):
+    """{class_id: {"members", "active", "average_rating"}}; the average is None without
+    active members."""
+    members = list(
+        Membership.objects.filter(
+            status=Membership.Status.APPROVED, classroom_id__in=class_ids
+        ).values_list("classroom_id", "user_id", "user__rating", "user__onboarding")
+    )
+    active = active_user_ids({user_id for _, user_id, _, _ in members})
+    counts = dict.fromkeys(class_ids, 0)
+    ratings = {class_id: [] for class_id in class_ids}
+    for class_id, user_id, rating, onboarding in members:
+        counts[class_id] += 1
+        if user_id in active and onboarding == OnboardingStatus.DONE:
+            ratings[class_id].append(rating)
+    return {
+        class_id: {
+            "members": counts[class_id],
+            "active": len(values),
+            "average_rating": round(sum(values) / len(values)) if values else None,
+        }
+        for class_id, values in ratings.items()
+    }
 
 
 def class_ranking(user):
     classes = list(Classroom.objects.select_related("owner"))
-    members = list(
-        Membership.objects.filter(status=Membership.Status.APPROVED).values_list(
-            "classroom_id", "user_id", "user__rating"
+    stats = class_stats([classroom.id for classroom in classes])
+    mine = set(
+        Membership.objects.filter(user=user, status=Membership.Status.APPROVED).values_list(
+            "classroom_id", flat=True
         )
     )
-    active = active_user_ids({user_id for _, user_id, _ in members})
-    mine = {classroom_id for classroom_id, user_id, _ in members if user_id == user.pk}
-
-    stats = {c.id: {"members": 0, "ratings": []} for c in classes}
-    for classroom_id, user_id, rating in members:
-        stats[classroom_id]["members"] += 1
-        if user_id in active:
-            stats[classroom_id]["ratings"].append(rating)
 
     rows = []
     for classroom in classes:
-        ratings = stats[classroom.id]["ratings"]
         rows.append(
             {
                 "id": classroom.id,
@@ -96,10 +121,10 @@ def class_ranking(user):
                 "type": classroom.type,
                 "owner": {"id": classroom.owner_id, "username": classroom.owner.username},
                 "members_count": stats[classroom.id]["members"],
-                "active_count": len(ratings),
-                "average_rating": round(sum(ratings) / len(ratings)) if ratings else None,
+                "active_count": stats[classroom.id]["active"],
+                "average_rating": stats[classroom.id]["average_rating"],
                 "is_mine": classroom.id in mine or classroom.owner_id == user.pk,
-                # The page of a private class opens only for its own people.
+                # Others see only the card of a private class, with a lock.
                 "can_open": classroom.is_public
                 or classroom.id in mine
                 or classroom.owner_id == user.pk

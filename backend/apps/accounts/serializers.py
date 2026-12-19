@@ -33,6 +33,16 @@ def check_username(value):
         raise serializers.ValidationError("No @ in usernames.", code="username_has_at")
 
 
+def check_password_rules(password, user):
+    """Django's password validators with their error codes kept."""
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(
+            [ErrorDetail(str(e.message), code=e.code) for e in exc.error_list]
+        ) from None
+
+
 class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150, validators=[UnicodeUsernameValidator()])
     email = serializers.EmailField(max_length=254)
@@ -58,12 +68,7 @@ class RegisterSerializer(serializers.Serializer):
             username=str(self.initial_data.get("username", "")),
             email=str(self.initial_data.get("email", "")),
         )
-        try:
-            validate_password(value, candidate)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                [ErrorDetail(str(e.message), code=e.code) for e in exc.error_list]
-            )
+        check_password_rules(value, candidate)
         return value
 
     def create(self, validated_data):
@@ -78,6 +83,20 @@ class RegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     login = serializers.CharField(max_length=254, help_text="Username or email")
     password = serializers.CharField(trim_whitespace=False, max_length=128)
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    current_password = serializers.CharField(trim_whitespace=False, max_length=128)
+    new_password = serializers.CharField(trim_whitespace=False, max_length=128)
+
+    def validate_current_password(self, value):
+        if not self.context["user"].check_password(value):
+            raise serializers.ValidationError("Wrong password.", code="wrong_password")
+        return value
+
+    def validate_new_password(self, value):
+        check_password_rules(value, self.context["user"])
+        return value
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):

@@ -1,8 +1,8 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.classes.models import Classroom, Membership
-from apps.classes.serializers import ClassroomSerializer, with_counts
+from apps.classes.models import Classroom
+from apps.classes.serializers import classrooms_data
 from apps.puzzles.serializers import task_summaries
 
 from . import services
@@ -10,15 +10,8 @@ from . import services
 
 def serialize_classes(request, items):
     ranked = [classroom.pk for classroom in items]
-    classrooms = list(with_counts(Classroom.objects.filter(pk__in=ranked)))
-    classrooms.sort(key=lambda classroom: ranked.index(classroom.pk))  # keep the ranking
-    statuses = dict(
-        Membership.objects.filter(user=request.user, classroom__in=classrooms).values_list(
-            "classroom_id", "status"
-        )
-    )
-    context = {"request": request, "statuses": statuses}
-    return ClassroomSerializer(classrooms, many=True, context=context).data
+    rows = classrooms_data(request.user, Classroom.objects.filter(pk__in=ranked))
+    return sorted(rows, key=lambda row: ranked.index(row["id"]))  # keep the ranking
 
 
 def serialize_puzzles(request, items):
@@ -27,10 +20,9 @@ def serialize_puzzles(request, items):
 
 
 def serialize_teachers(request, items):
-    """A teacher with the classes of theirs the searching user may open."""
-    visible = services.visible_classes(request.user).filter(owner__in=items)
+    """A teacher with all their classes; a private one opens as a card with a join button."""
     classes = {}
-    for classroom in visible.order_by("title", "id"):
+    for classroom in Classroom.objects.filter(owner__in=items).order_by("title", "id"):
         classes.setdefault(classroom.owner_id, []).append(
             {"id": classroom.id, "title": classroom.title, "type": classroom.type}
         )

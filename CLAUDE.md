@@ -56,9 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-19 (persistent database; project review, first group of fixes done). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
+**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -73,6 +73,17 @@ Last updated: 2026-12-19 (persistent database; project review, first group of fi
 - Paid-part stub: Free / Premium plans with a demo upgrade (`/premium`); private classes need Premium to join: done
 - Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
 
+**Roadmap (proposed to the user 2026-12-19; only stage 1 is approved, ask before each next one):**
+1. Class catalog with visible private classes, small logic fixes, password change: **done**
+2. Notifications: join requests and answers, new assignments, teacher role
+3. Student progress: rating chart, streak, activity calendar, strong and weak themes
+4. Puzzle of the day, open to guests
+5. Class life: announcements, QR code, weak themes of the class for the teacher
+6. Character: avatar, XP, piece badge (needs OQ-7)
+7. If time allows: course certificate, "work on mistakes", simplified underdog (OQ-4)
+
+No new features after the evening of 2026-12-21, only fixes.
+
 **Next, in order (stage plan above):**
 1. Full translation pass (ru / kk / en) with the students' corrections
 2. Overdue (was planned for 2026-12-18): re-check the frozen questions OQ-4, OQ-7, OQ-8 (reserve demo item 8: streak)
@@ -83,7 +94,7 @@ Last updated: 2026-12-19 (persistent database; project review, first group of fi
 - No CI; run the backend tests and `npm run check:i18n` before every commit.
 - After pulling: `docker compose up -d --build` (migrations run on start). **Never run `seed_demo --reset`, `flush` or `docker compose down -v` on the user's database unless the user asks for exactly that** (section 11, Database).
 - Demo students are active until 2027-01-01 in the user's database. To refresh them later: `docker compose exec backend python manage.py refresh_demo_activity` (only adds attempts for demo accounts).
-- Review backlog, if time allows: CI, login throttling, password change, teachers editing their own puzzles, QR code, N+1 queries in `GET /api/assignments/`. Not before the exam: OQ-4, OQ-7, themes as a separate table, splitting the circular imports between puzzles, classes and onboarding.
+- Review backlog, if time allows: CI, login throttling, N+1 queries in `GET /api/assignments/`. Not before the exam: OQ-4, OQ-7, themes as a separate table, splitting the circular imports between puzzles, classes and onboarding.
 
 ### Grading (40 points total)
 
@@ -182,8 +193,11 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 
 ### 6.2 Classes
 **Private class**
-- Created by a teacher. Students join by **code, link or QR code**.
+- Created by a teacher. Students join by **code, link or QR code**, or from the catalog (below).
 - A join creates a **pending request**. The teacher (class creator) can **accept or reject** it.
+- **The card of a private class is visible to every logged-in user** (changed 2026-12-19: before, a class could be found only by its code, and nothing in the app told where to get one). Title, description, teacher, number of students and lessons, and average rating are shown in the catalog, the search and the class comparison, with a lock. Lessons, assignments, the leaderboard, the member list and the join code stay closed (404) until the request is accepted.
+- Anybody may send a request from the card; a free student sees a Premium banner instead (6.9). The code and the link remain as the teacher's direct invite.
+- A student can **withdraw** a pending request. A **declined** request stays in "My classes" for `JOIN_REJECTED_DAYS` = 7 days; the student may ask again after `JOIN_RETRY_HOURS` = 24. The owner can still **accept a declined** student (wrong click). The owner sees the rating and level of the applicant and the number of new requests on the class card.
 - Teams-like features: announcements/feed, materials (files, links), **lessons (lectures)**, assignments with due dates, results per student.
 
 **Assignments** (decided 2026-12-08)
@@ -203,6 +217,7 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 - Content is **Markdown** (text, links; videos as links, no embedding). Render it safely (sanitize HTML).
 - A fenced block marked `fen` (```` ```fen ```` with a FEN string inside) renders as a **static board diagram**. Invalid FEN shows an error placeholder, not a crash.
 - No WYSIWYG editor: a Markdown textarea with a preview.
+- A lesson with puzzles is done when all of them are solved; a lesson without puzzles is done when the student marks it as read (`LessonRead`).
 
 ### 6.3 Tasks (puzzles)
 - Interactive board: the student makes moves, the system checks them against the stored solution.
@@ -219,6 +234,10 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 - **Teacher-made puzzles are never rated** (their difficulty is typed by hand, so they could give out points) and are not offered by "next puzzle". They also do not make a student "active" (6.4).
 - **Hints stay hidden until a finished attempt:** themes, the Lichess game link, and the real title of a Lichess puzzle (students see `Puzzle #<id>`). Teachers and admins see titles and themes in lists, because they pick puzzles; search results show the real title.
 
+- **The solution** can be seen move by move after a finished attempt: always after solving, and after a failed attempt too, unless the puzzle is in an assignment of the student that is not due yet (otherwise one could fail once and copy the answer; the Lichess link is hidden as well).
+- **"Next puzzle" inside a lesson or an assignment** goes to the next unsolved puzzle of that set, not to a random one.
+- **Teachers edit and delete their own puzzles** (`/puzzles/mine`) with the admin rules of section 8. The author's own tries do not lock a puzzle; they are removed when the position changes.
+
 **Content source (decided, OQ-9):**
 - Puzzles come from the **Lichess puzzle database** (CC0 license): FEN, moves, difficulty rating, themes. A seed/import script loads a subset of about 200 puzzles, kept in the repo as a small fixture file.
 - Note on the Lichess format: its FEN is the position **before** the opponent's move, and the first move in its move list is the opponent's. The import script must apply that first move so the stored FEN is the position the student solves from.
@@ -227,10 +246,10 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 ### 6.4 Rating
 - **One global rating per user** (OQ-5). Each rating event is tagged with an optional class, so class leaderboards can be computed.
 - **Formula: Elo** against the task's difficulty rating (Lichess puzzles already have one). Expected score `E = 1 / (1 + 10^((R_task − R_user) / 400))`; solved → `delta = K × (1 − E)`, failed → `delta = K × (0 − E)`; **K = 32** (config constant). Round to an integer. Only the first attempt at a task is rated (6.3). Task ratings do not change.
-- **Class leaderboard:** ranks approved members of one class by their global rating.
+- **Class leaderboard:** ranks approved members of one class by their global rating. Members **without a known level** (6.1) are listed last without a place and do not count in the class average: otherwise skipping the placement test (1500) would beat taking it (900–1500).
 - **Between classes:** compare classes by the **average rating per active member** (not the sum, so large classes do not always win). **Active member** (OQ-6): an approved member with at least one rated attempt in the last **14 days** (config constant). Classes with no active members are listed last, without an average.
 - **Class tag** (decided 2026-12-08): a puzzle opened from a lesson or an assignment (`?lesson=` / `?assignment=` on the puzzle page) tags the attempt and its rating event with that class, but only if the puzzle belongs to that lesson or assignment and the student is an approved member. Opened from anywhere else: no tag. The class leaderboard shows the points each member earned in that class in the last 14 days.
-- **Visibility of the comparison** (decided 2026-12-08): every class is listed with its title, teacher and numbers, private classes too; the page, lessons and members of a private class stay hidden from outsiders (no link).
+- **Visibility of the comparison** (decided 2026-12-08, widened 2026-12-19): every class is listed, private ones too; the title leads to its page, where an outsider sees only the card (6.2).
 - Keep the rating logic in one isolated module with **unit tests**. Store changes as an append-only ledger of rating events so the rating can be audited and recomputed.
 
 > **Sections 6.5–6.7 are Phase 2 and FROZEN** until the MVP is done (re-check on 2026-12-18). Do not implement them before that. Exception: if reserve demo item 8 is reached, implement only the simple streak rule from 6.7.
@@ -288,9 +307,9 @@ The exam requires accurate search over **2–3 entity types** with a clean UI.
 **In code (2026-12-15, `apps/search`):**
 - `GET /api/search/?q=` returns every type at once: `{"query", "results": {"classes"|"puzzles"|"teachers": {"count", "items"}}}`; `count` is the total, `items` the first `SEARCH_LIMIT` (20). Queries shorter than `SEARCH_MIN_QUERY` (2) return nothing.
 - Each type is a provider function in `services.PROVIDERS` plus a serializer in `views.SERIALIZERS`: adding a type means adding one of each.
-- Classes: title or description; only public courses, the user's own classes and classes where the user is an **approved** member (admins: all). Pending, rejected and other private classes never appear.
+- Classes: title or description; every class, private ones as a locked card (6.2).
 - Puzzles: title, theme or exact Lichess id (the solution is never returned).
-- Teachers: users with the teacher role, by username; each comes with the classes of theirs the searching user may open (there is no teacher profile page).
+- Teachers: users with the teacher role, by username; each comes with all their classes (there is no teacher profile page).
 - Ranking: names that start with the query first, then the rest, alphabetically.
 - UI: a box in the header opens `/search?q=`; on the page the query updates as you type (300 ms pause); tabs with counts; with no tab chosen the first tab with results opens.
 
@@ -309,7 +328,7 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 - Layout: a side menu with Overview (counts), Users, Classes, Lessons, Puzzles, Teacher requests. Every list has a search box, filters and pages of 20; filters live in the URL.
 - **Users:** create (any role, password required), edit username, email, role, language, active flag, reset password; delete. The rating is never edited by hand (ledger, 6.4). Rules: an admin cannot change their own role, deactivate or delete themself (`admin_self_change`); a user who owns classes cannot be deleted or made a student (`user_owns_classes`, delete the classes first). Making someone a teacher or admin approves their pending teacher request; the admin role also sets `is_staff`/`is_superuser` for the Django admin fallback. Deactivated users cannot log in.
 - **Classes and lessons:** admin-wide lists (private classes included, with join codes and pending requests). Create, edit and delete reuse the normal class and lesson pages and endpoints, which already allow admins.
-- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while the puzzle has no attempts (`puzzle_has_attempts`); delete only a puzzle without attempts, lessons or assignments (`puzzle_in_use`). Create reuses the teacher form.
+- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while nobody but the author has tried the puzzle (`puzzle_has_attempts`); delete only a puzzle without such attempts, lessons or assignments (`puzzle_in_use`). Create reuses the teacher form.
 
 ---
 
@@ -333,7 +352,7 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 
 ## 10. Data model
 
-The exam needs **5+ entities with PK and FK**. These 13 tables exist in the database; the full ER diagram with every column is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
+The exam needs **5+ entities with PK and FK**. These 14 tables exist in the database; the full ER diagram with every column is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
@@ -344,6 +363,7 @@ The exam needs **5+ entities with PK and FK**. These 13 tables exist in the data
 | Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level | owner_id → User |
 | ClassMembership (model Membership) | id (PK), status (pending/approved/rejected), created_at, decided_at | class_id → Class, user_id → User |
 | Lesson | id (PK), title, content (Markdown), level_no (nullable, public courses only), position | class_id → Class |
+| LessonRead | id (PK), created_at | lesson_id → Lesson, user_id → User |
 | LessonTask | id (PK), position | lesson_id → Lesson, task_id → Task |
 | Task | id (PK), title, difficulty, position_fen, solution_moves, themes, source (lichess/teacher), source_id, source_url | created_by → User (nullable for imported) |
 | Assignment | id (PK), title, description, due_at, created_at | class_id → Class, created_by → User |
@@ -423,6 +443,7 @@ Python is not installed on the host machine; run all backend commands inside the
 - Unsafe requests (POST/PUT/PATCH/DELETE) send the `X-CSRFToken` header; `GET /api/csrf/` sets the cookie if it is missing.
 - DRF default: session authentication, `IsAuthenticated` permission. Public endpoints must opt out explicitly with `AllowAny`.
 - **Error format** (`apps/core/exceptions.py`): `{"code": "..."}`, or for validation `{"code": "validation_error", "fields": {"email": ["email_taken"]}, "errors": []}`. The frontend maps every code to `errors.<code>` (`src/api/errors.js`), so each new code needs a key in all three locale files.
+- Django drops `Meta.ordering` in queries with `Count()` and other aggregates: always add an explicit `order_by()` there.
 - Business rules live in `services.py` of each app (views stay thin); state conflicts raise `Conflict(code="...")` → HTTP 409.
 - Role checks: `apps/accounts/permissions.py` (`IsPlatformAdmin`, `IsTeacherOrAdmin`). The React `RequireAuth` guard only hides pages; the API is the real check.
 - Vite in Docker uses file polling (`VITE_USE_POLLING`), because file events from a Windows host do not reach the container.
@@ -433,6 +454,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `POST /api/auth/register/` | anyone | create a student and log in |
 | `POST /api/auth/login/` | anyone | log in by username or email |
 | `POST /api/auth/logout/` | anyone | end the session |
+| `POST /api/auth/password/` | logged in | `{current_password, new_password}`; keeps this session, ends the others |
 | `GET /api/auth/me/` | anyone | `{"user": {...}}` or `{"user": null}` |
 | `PATCH /api/auth/me/` | logged in | update `language`, `timezone` |
 | `GET /api/onboarding/` | logged in | onboarding `status`, `can_start`, the test with per-puzzle results, `recommended` courses, fresh `user` |
@@ -448,25 +470,28 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET /api/admin/classes/?q=&type=&page=`, `GET /api/admin/lessons/?q=&class=&page=` | admin | every class / lesson (edit through the normal endpoints) |
 | `GET /api/admin/puzzles/?q=&source=&page=`, `GET/PATCH/DELETE /api/admin/puzzles/<id>/` | admin | puzzles with solutions; edit and delete with the usage rules in section 8 |
 | `POST /api/admin/teacher-requests/<id>/approve/` and `/reject/` | admin | review; approval makes the user a teacher |
-| `GET /api/puzzles/?min_rating=&max_rating=&status=&page=` | logged in | paginated list (20) with `my_result`; `status` is `new`, `solved` or `failed`; never the solution |
+| `GET /api/puzzles/?min_rating=&max_rating=&status=&page=` | logged in | paginated list (20) with `my_result`; `status` is `new`, `started`, `solved` or `failed`; never the solution |
 | `POST /api/puzzles/` | teacher, admin | create a puzzle: `title, difficulty, position_fen, solution` (UCI, starting with the student's move), `themes` |
-| `GET /api/puzzles/next/` | logged in | an untried Lichess puzzle near the user's rating, or `{"task": null}` |
-| `GET /api/puzzles/<id>/` | logged in | puzzle data, `position_fen`, the open `attempt` (or null), `is_rated` (would the next attempt count); title, `themes` and `source_url` are hidden until a finished attempt |
+| `GET /api/puzzles/next/` | logged in | an untried Lichess puzzle near the user's rating, or `{"task": null}`; with `?lesson=` or `?assignment=` and `&after=<puzzle id>`: the next unsolved puzzle of that set, `all_solved` when it is finished |
+| `GET /api/puzzles/<id>/solution/` | logged in | `steps` (uci, san, fen) after a finished attempt; 403 `solution_locked` |
+| `GET /api/puzzles/mine/`, `GET/PATCH/DELETE /api/puzzles/mine/<id>/` | teacher, admin | own puzzles with solutions and usage |
+| `GET /api/puzzles/<id>/` | logged in | puzzle data, `position_fen`, the open `attempt` (or null), `is_rated` (would the next attempt count), `solution` (`available`, `in_assignment` or null); title, `themes` and `source_url` are hidden until a finished attempt |
 | `POST /api/puzzles/<id>/attempts/` | logged in | sent with the first move: resume the open attempt or start one (optional `lesson` or `assignment` id sets the class tag); returns `fen`, `is_rated` |
 | `POST /api/attempts/<id>/moves/` | the attempt's owner | `{"uci": "e2e4"}` → `correct`, opponent `reply`, `attempt`, new `rating`, `level`, `onboarding` |
-| `GET /api/classes/?scope=mine` (or `public`) | logged in | my classes (owned, member, pending) or all public courses, with `my_status` |
+| `GET /api/classes/?scope=mine` (or `public`, `private`) | logged in | my classes (owned, member, pending, recently declined) or the catalog; each card has `my_status`, `can_open`, `premium_required`, `retry_at`, `average_rating`, `pending_count` (managers) |
 | `POST /api/classes/` | teacher, admin | create; `type: public` is admin-only (403 `public_class_admin_only`); private classes get a `join_code` |
-| `GET/PATCH/DELETE /api/classes/<id>/` | viewer / owner or admin | a private class is 404 for non-members; `join_code` only for managers; `type` cannot change |
-| `POST /api/classes/<id>/join/`, `/leave/` | logged in | join a public course at once; leave a class |
-| `GET/POST /api/join/<code>/` | logged in | preview a private class by code (`premium_required` for free students) / send a join request (pending; free students get 403 `premium_required`) |
+| `GET/PATCH/DELETE /api/classes/<id>/` | anyone logged in / owner or admin | GET is the card of any class; what is inside a private class is 404 for non-members; `join_code` only for managers; `type` cannot change |
+| `POST /api/classes/<id>/join/`, `/leave/` | logged in | join a public course at once or ask to join a private class (403 `premium_required`, 409 `join_retry_later`); leave, or withdraw a pending request |
+| `GET/POST /api/join/<code>/` | logged in | the teacher's invite: the card of a private class by its code / send a join request (same rules) |
 | `POST /api/classes/<id>/regenerate-code/` | owner, admin | new join code; the old one stops working |
 | `GET /api/classes/<id>/members/?status=` | owner, admin | members and requests |
-| `POST /api/memberships/<id>/approve/`, `/reject/`; `DELETE /api/memberships/<id>/` | owner, admin | decide a pending request; remove a member |
+| `POST /api/memberships/<id>/approve/`, `/reject/`; `DELETE /api/memberships/<id>/` | owner, admin | decide a pending request (approve also works for a declined one); remove a member |
 | `GET/POST /api/classes/<id>/lessons/` | viewer / owner or admin | lessons with `done` progress / create (`title, content, level_no, task_ids`) |
-| `GET/PATCH/DELETE /api/lessons/<id>/` | viewer / owner or admin | lesson with its puzzles and previous/next ids |
+| `GET/PATCH/DELETE /api/lessons/<id>/` | viewer / owner or admin | lesson with its puzzles, `done` and previous/next ids |
+| `POST /api/lessons/<id>/read/` | viewer | mark a lesson without puzzles as read |
 | `GET /api/classes/<id>/leaderboard/` | viewer | approved members by rating: `rank`, `rating`, `active`, `class_points` (14 days) |
 | `GET /api/classes/ranking/` | logged in | every class: `rank`, `average_rating` of active members (null → listed last), `active_count`, `members_count`, `can_open`, `is_mine` |
-| `GET /api/search/?q=` | logged in | classes, puzzles and teachers matching `q`, each `{count, items}`; private classes only for their people (section 7) |
+| `GET /api/search/?q=` | logged in | classes, puzzles and teachers matching `q`, each `{count, items}`; private classes as locked cards (section 7) |
 | `GET /api/assignments/` | logged in | assignments from classes I teach or am an approved member of, nearest due date first |
 | `GET/POST /api/classes/<id>/assignments/` | viewer / owner or admin | list / create (`title, description, due_at, task_ids`); public classes → 409 `assignments_private_only` |
 | `GET/PATCH/DELETE /api/assignments/<id>/` | viewer / owner or admin | assignment with puzzles; a student gets `my_progress` and a `result` per puzzle, the teacher gets `class_progress` |
@@ -542,6 +567,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-19 | Class catalog (6.2): the card of a private class is visible to everyone, joining needs Premium and the teacher's approval; withdraw, retry after 24 h, accept after a decline. Members without a known level have no place in leaderboards (6.4). Solutions after an attempt, "next" inside lessons and assignments, teachers manage their own puzzles (6.3); password change |
 | 2026-12-19 | Review fixes: level unknown until the test or 10 rated puzzles; no rated puzzles during the test (6.1); attempts start with the first move; teacher puzzles unrated; titles and themes of unsolved puzzles hidden (6.3); no `@` in usernames; home page shows progress and assignments instead of the service status; ER diagram of the real tables in `docs/` |
 | 2026-12-19 | Database (11): the volume is the single source of truth; seed_demo fills only an empty database (auto on first start), `--reset` is explicit; backup and restore scripts; unique titles and case-insensitive logins enforced by constraints; fixed Compose project name |
 | 2026-12-15 | Paid-part stub (6.9): access_tier on the user; premium needed by students to ask to join private classes; one-button demo checkout, cancelling keeps joined classes; aigerim and dmitry seeded as premium |

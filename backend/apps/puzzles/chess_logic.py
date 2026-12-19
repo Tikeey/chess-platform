@@ -63,6 +63,18 @@ def board_at(task, ply):
     return board
 
 
+def solution_steps(task):
+    """The whole solution move by move: [{"uci", "san", "fen"}], fen = after the move."""
+    board = chess.Board(task.position_fen)
+    steps = []
+    for uci in task.solution:
+        move = chess.Move.from_uci(uci)
+        san = board.san(move)
+        board.push(move)
+        steps.append({"uci": uci, "san": san, "fen": board.fen()})
+    return steps
+
+
 def check_move(board, expected_uci, uci):
     """Return the played chess.Move and whether it is correct.
 

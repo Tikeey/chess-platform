@@ -1,10 +1,14 @@
+from datetime import timedelta
 from io import StringIO
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.assignments.models import Assignment
+from apps.classes.models import Classroom, Lesson, Membership
 from apps.rating.models import RatingEvent
 
 from . import chess_logic
@@ -230,7 +234,7 @@ class PuzzleApiTests(TestCase):
         self.move(attempt["id"], "a1a8")
         self.assertEqual(self.client.get("/api/puzzles/next/").json()["task"]["id"], self.long_task.id)
         attempt = self.start(self.long_task)
-        self.assertEqual(self.client.get("/api/puzzles/next/").json(), {"task": None})
+        self.assertEqual(self.client.get("/api/puzzles/next/").json()["task"], None)
 
 
 class TeacherPuzzleTests(TestCase):
@@ -322,3 +326,151 @@ class ImportTests(TestCase):
         call_command("import_puzzles", update=True, stdout=StringIO(), stderr=StringIO())
         task.refresh_from_db()
         self.assertEqual(task.title, original)
+
+
+class PuzzleSetTests(TestCase):
+    """Puzzles opened from a lesson or an assignment: "next" and the solution."""
+
+    def setUp(self):
+        self.teacher = User.objects.create_user("coach", "c@example.com", "pw", role="teacher")
+        self.user = User.objects.create_user("stud", "stud@example.com", "pw-12345678")
+        self.club = Classroom.objects.create(
+            title="Club", type="private", owner=self.teacher, join_code="ABCD2345"
+        )
+        Membership.objects.create(classroom=self.club, user=self.user, status="approved")
+        self.tasks = [make_task(title=f"T{n}", source_id=f"s{n}") for n in range(3)]
+        self.lesson = Lesson.objects.create(classroom=self.club, title="L1")
+        self.assignment = Assignment.objects.create(
+            classroom=self.club, title="HW", due_at=timezone.now() + timedelta(days=1)
+        )
+        for position, task in enumerate(self.tasks):
+            self.lesson.lesson_tasks.create(task=task, position=position)
+            self.assignment.assignment_tasks.create(task=task, position=position)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def finish(self, task, status):
+        return Attempt.objects.create(
+            user=self.user, task=task, status=status, is_rated=False, finished_at=timezone.now()
+        )
+
+    def next(self, **params):
+        data = self.client.get("/api/puzzles/next/", params).json()
+        return data["task"] and data["task"]["id"], data["all_solved"]
+
+    def test_next_stays_in_the_lesson_or_assignment(self):
+        first, second, third = self.tasks
+        make_task(title="Other", source_id="other")
+        for params in ({"lesson": self.lesson.id}, {"assignment": self.assignment.id}):
+            self.assertEqual(self.next(**params), (first.id, False))
+            self.assertEqual(self.next(**params, after=first.id), (second.id, False))
+        params = {"lesson": self.lesson.id}
+        self.finish(second, "solved")
+        self.assertEqual(self.next(**params, after=first.id), (third.id, False))
+        # After the last one go round to what was skipped or failed.
+        self.finish(first, "failed")
+        self.finish(third, "solved")
+        self.assertEqual(self.next(**params, after=third.id), (first.id, False))
+        # Only the current puzzle is left: nothing else to offer, but the set is not done.
+        self.assertEqual(self.next(**params, after=first.id), (None, False))
+        self.finish(first, "solved")
+        self.assertEqual(self.next(**params, after=first.id), (None, True))
+
+    def test_next_in_a_class_i_cannot_open(self):
+        outsider = User.objects.create_user("out", "out@example.com", "pw")
+        self.client.force_authenticate(outsider)
+        for params in ({"lesson": self.lesson.id}, {"assignment": self.assignment.id}):
+            self.assertEqual(self.client.get("/api/puzzles/next/", params).status_code, 404)
+
+    def solution(self, task):
+        response = self.client.get(f"/api/puzzles/{task.id}/solution/")
+        state = self.client.get(f"/api/puzzles/{task.id}/").json()["solution"]
+        return response.status_code, state
+
+    def test_solution_after_a_finished_attempt(self):
+        task = make_task(title="Free", source_id="free")
+        self.assertEqual(self.solution(task), (403, None))
+        Attempt.objects.create(user=self.user, task=task, is_rated=True)  # still open
+        self.assertEqual(self.solution(task), (403, None))
+        Attempt.objects.update(status="failed", finished_at=timezone.now())
+        self.assertEqual(self.solution(task), (200, "available"))
+        steps = self.client.get(f"/api/puzzles/{task.id}/solution/").json()["steps"]
+        self.assertEqual([(s["uci"], s["san"]) for s in steps], [("a1a8", "Ra8#")])
+        self.assertTrue(steps[0]["fen"].startswith("R6k/"))
+
+    def test_solution_of_open_homework_waits(self):
+        task = self.tasks[0]
+        Task.objects.update(source_url="https://lichess.org/abc")
+        self.finish(task, "failed")
+        self.assertEqual(self.solution(task), (403, "in_assignment"))
+        # The link to the Lichess game would give the solution away.
+        self.assertIsNone(self.client.get(f"/api/puzzles/{task.id}/").json()["source_url"])
+        Assignment.objects.update(due_at=timezone.now() - timedelta(hours=1))
+        self.assertEqual(self.solution(task), (200, "available"))
+        self.assertIsNotNone(self.client.get(f"/api/puzzles/{task.id}/").json()["source_url"])
+        Assignment.objects.update(due_at=timezone.now() + timedelta(hours=1))
+        self.finish(task, "solved")
+        self.assertEqual(self.solution(task), (200, "available"))
+
+    def test_started_filter(self):
+        Attempt.objects.create(user=self.user, task=self.tasks[0], is_rated=True)
+        self.finish(self.tasks[1], "failed")
+        Attempt.objects.create(user=self.user, task=self.tasks[1], is_rated=False)
+        data = self.client.get("/api/puzzles/?status=started").json()
+        self.assertEqual([row["id"] for row in data["results"]], [self.tasks[0].id])
+
+
+class MyPuzzlesTests(TestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user("coach", "c@example.com", "pw", role="teacher")
+        self.other = User.objects.create_user("rival", "r@example.com", "pw", role="teacher")
+        self.student = User.objects.create_user("stud", "stud@example.com", "pw")
+        self.task = make_task(title="Mine", source="teacher", created_by=self.teacher)
+        make_task(title="Theirs", source="teacher", created_by=self.other)
+        make_task(title="Lichess", source_id="abc")
+        self.client = APIClient()
+        self.client.force_authenticate(self.teacher)
+        self.url = f"/api/puzzles/mine/{self.task.id}/"
+
+    def test_list_shows_only_own_puzzles_with_solutions(self):
+        rows = self.client.get("/api/puzzles/mine/").json()["results"]
+        self.assertEqual([(r["title"], r["solution"]) for r in rows], [("Mine", ["a1a8"])])
+
+    def test_only_the_author(self):
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get("/api/puzzles/mine/").status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_authenticate(self.other)
+        for method in ("get", "patch", "delete"):
+            self.assertEqual(getattr(self.client, method)(self.url).status_code, 404)
+
+    def test_own_try_does_not_lock_the_puzzle(self):
+        Attempt.objects.create(user=self.teacher, task=self.task, is_rated=False, status="solved")
+        self.assertEqual(self.client.get(self.url).json()["attempts_count"], 0)
+        data = self.client.patch(self.url, {"solution": "b1b8"}, format="json").json()
+        self.assertEqual(data["solution"], ["b1b8"])
+        self.assertFalse(Attempt.objects.exists())  # the old try was on the old solution
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+
+    def test_student_attempts_lock_the_position(self):
+        Attempt.objects.create(user=self.student, task=self.task, is_rated=False, status="solved")
+        self.assertEqual(self.client.get(self.url).json()["attempts_count"], 1)
+        response = self.client.patch(self.url, {"solution": "b1b8"}, format="json")
+        self.assertEqual(response.json(), {"code": "puzzle_has_attempts"})
+        data = self.client.patch(self.url, {"title": "New", "themes": "mate"}, format="json").json()
+        self.assertEqual((data["title"], data["themes"]), ("New", ["mate"]))
+        self.assertEqual(self.client.delete(self.url).json(), {"code": "puzzle_in_use"})
+
+    def test_edit_cannot_make_a_duplicate(self):
+        make_task(title="Second", moves="b1b8", source="teacher", created_by=self.teacher)
+        response = self.client.patch(self.url, {"solution": "b1b8"}, format="json")
+        self.assertEqual(response.json()["fields"], {"position_fen": ["puzzle_duplicate"]})
+
+    def test_attempts_on_lichess_puzzles_are_counted_for_admins(self):
+        lichess = Task.objects.get(title="Lichess")
+        Attempt.objects.create(user=self.student, task=lichess, is_rated=True, status="solved")
+        self.client.force_authenticate(
+            User.objects.create_user("boss", "b@example.com", "pw", role="admin")
+        )
+        data = self.client.get(f"/api/admin/puzzles/{lichess.id}/").json()
+        self.assertEqual(data["attempts_count"], 1)

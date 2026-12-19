@@ -8,7 +8,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
-const STATUSES = ["all", "new", "solved", "failed"];
+const STATUSES = ["all", "new", "started", "solved", "failed"];
 // Same thresholds as the user levels (CLAUDE.md 6.1).
 const LEVELS = {
   all: {},
@@ -60,14 +60,19 @@ export default function PuzzlesPage() {
             {t("puzzles.next")}
           </button>
           {canCreate && (
-            <Link className="button ghost" to="/puzzles/new">
-              {t("puzzles.create")}
-            </Link>
+            <>
+              <Link className="button ghost" to="/puzzles/mine">
+                {t("puzzles.mine")}
+              </Link>
+              <Link className="button ghost" to="/puzzles/new">
+                {t("puzzles.create")}
+              </Link>
+            </>
           )}
         </div>
       </div>
       <p className="lead">{t("puzzles.intro", { rating: user.rating })}</p>
-      {next.none && <p className="muted">{t("puzzles.allTried")}</p>}
+      {next.message && <p className="muted">{t(next.message)}</p>}
 
       <div className="filters">
         <div className="tabs" role="tablist" aria-label={t("puzzles.filterStatus")}>

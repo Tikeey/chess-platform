@@ -215,7 +215,6 @@
     "max_value": "The value is too large.",
     "min_value": "The value is too small.",
     "public_class_admin_only": "Only an admin can create public courses.",
-    "join_code_required": "This class can be joined only by its code or link.",
     "join_code_invalid": "No class with this code. Check the code with your teacher.",
     "join_code_unavailable": "Could not create a class code. Please try again.",
     "public_class_has_no_code": "Public courses have no join code.",
@@ -239,7 +238,11 @@
     "puzzle_has_attempts": "Students have already tried this puzzle, so its position and solution cannot change.",
     "puzzle_in_use": "This puzzle is used in attempts, lessons or assignments and cannot be deleted.",
     "premium_required": "Private classes are part of Premium. Get Premium to ask to join.",
-    "plan_unchanged": "You already have this plan."
+    "plan_unchanged": "You already have this plan.",
+    "join_retry_later": "The teacher declined your request. You can ask again a day later.",
+    "solution_locked": "The solution is not available yet.",
+    "lesson_has_puzzles": "This lesson has puzzles: it is done when you solve them.",
+    "wrong_password": "The current password is wrong."
   },
   "notFound": {
     "title": "Page not found",
@@ -272,7 +275,8 @@
       "all": "All",
       "new": "New",
       "solved": "Solved",
-      "failed": "Not solved"
+      "failed": "Not solved",
+      "started": "Started"
     },
     "level": "Level",
     "empty": "No puzzles here.",
@@ -300,7 +304,18 @@
     "retryNotRated": "This try was not rated.",
     "retry": "Try again",
     "source": "Original game on Lichess",
-    "unratedTeacher": "not rated (teacher's puzzle)"
+    "unratedTeacher": "not rated (teacher's puzzle)",
+    "mine": "My puzzles",
+    "mineHint": "You can change the position and the solution until students try the puzzle. Only a puzzle without attempts, lessons and assignments can be deleted.",
+    "mineEmpty": "You have not created any puzzles yet.",
+    "usedIn": "In lessons and assignments",
+    "setSolved": "All puzzles here are solved. Great job!",
+    "setOnlyThis": "Only this puzzle is left. Try it again.",
+    "solution": "Solution",
+    "showSolution": "Show the solution",
+    "solutionLater": "The solution opens when you solve the puzzle or when the assignment is due.",
+    "stepBack": "Back",
+    "stepForward": "Forward"
   },
   "puzzleForm": {
     "title": "Create a puzzle",
@@ -387,7 +402,8 @@
     "navigation": "Lesson navigation",
     "deleteConfirm": "Delete the lesson “{{title}}”?",
     "add": "Add a lesson",
-    "backToLesson": "Back to the lesson"
+    "backToLesson": "Back to the lesson",
+    "markRead": "Mark as read"
   },
   "classes": {
     "title": "Classes",
@@ -396,10 +412,9 @@
     "find": "Open",
     "scope": {
       "mine": "My classes",
-      "public": "Public courses"
+      "public": "Public courses",
+      "private": "Private classes"
     },
-    "emptyMine": "You are not in any class yet. Join a public course or ask your teacher for a code.",
-    "emptyPublic": "No public courses yet.",
     "type": {
       "public": "Public course",
       "private": "Private class"
@@ -440,7 +455,21 @@
     "accept": "Accept",
     "decline": "Decline",
     "remove": "Remove",
-    "removeConfirm": "Remove {{name}} from the class?"
+    "removeConfirm": "Remove {{name}} from the class?",
+    "empty": {
+      "mine": "You are not in any class yet. Have a look at the public courses and private classes.",
+      "public": "No public courses yet.",
+      "private": "No private classes yet."
+    },
+    "locked": "Locked: join the class first",
+    "averageRating": "Average rating: {{rating}}",
+    "newRequests": "New requests: {{count}}",
+    "recommended": "Recommended",
+    "joined": "Joined",
+    "premiumBanner": {
+      "title": "Private classes need Premium",
+      "text": "With Premium you can ask to join any private class. The teacher decides whether to accept you."
+    }
   },
   "classForm": {
     "title": "Create a class",
@@ -448,7 +477,7 @@
     "name": "Title",
     "description": "Description",
     "type": "Type",
-    "typeHint": "Public courses are open to everyone. Private classes need a code and your approval. The type cannot be changed later.",
+    "typeHint": "Public courses are open to everyone. Everybody sees a private class, but joins it by a request that you accept. The type cannot be changed later.",
     "level": "Level",
     "noLevel": "Any level",
     "submit": "Create"
@@ -461,7 +490,9 @@
     "rejectedText": "The teacher declined your previous request. You can ask again.",
     "open": "Open the class",
     "premiumText": "Private classes with a teacher are part of Premium. With the free plan you can still take every public course.",
-    "getPremium": "Get Premium"
+    "getPremium": "Get Premium",
+    "withdraw": "Withdraw the request",
+    "retryLater": "The teacher declined your request. You can ask again after {{date}}."
   },
   "lessonForm": {
     "title": "New lesson",
@@ -527,8 +558,8 @@
   },
   "leaderboard": {
     "title": "Class leaderboard",
-    "intro": "Classes are compared by the average rating of their active members: students who solved at least one rated puzzle in the last {{days}} days. That way a big class does not win just because it is big.",
-    "classIntro": "Members ranked by their rating. Active: at least one rated puzzle in the last {{days}} days.",
+    "intro": "Classes are compared by the average rating of their active members: students with a known level who solved at least one rated puzzle in the last {{days}} days. That way a big class does not win just because it is big.",
+    "classIntro": "Members ranked by their rating. Active: at least one rated puzzle in the last {{days}} days. Members without a known level have no place yet.",
     "classPoints": "Points in this class ({{days}} days)",
     "status": "Status",
     "active": "Active",
@@ -540,7 +571,8 @@
     "activeMembers": "Active / members",
     "average": "Average rating",
     "noActive": "no active members",
-    "mine": "my class"
+    "mine": "my class",
+    "noLevel": "level not determined"
   },
   "onboarding": {
     "title": "Placement test",
@@ -597,7 +629,7 @@
     "more": "Showing {{shown}} of {{count}}. Make the query more precise.",
     "teacherRating": "Rating {{rating}}",
     "teacherClasses": "Classes:",
-    "teacherNoClasses": "No classes you can open."
+    "teacherNoClasses": "No classes yet."
   },
   "premium": {
     "title": "Plans",
@@ -627,5 +659,12 @@
     "planLabel": "Plan",
     "manage": "Manage",
     "upgradeShort": "Get Premium"
+  },
+  "password": {
+    "title": "Change password",
+    "current": "Current password",
+    "new": "New password",
+    "submit": "Change password",
+    "done": "Password changed. Other devices have to log in again."
   }
 }

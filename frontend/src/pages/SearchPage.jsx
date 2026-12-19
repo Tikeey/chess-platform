@@ -4,8 +4,8 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import ClassCard from "../components/ClassCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
-import { ClassCard } from "./ClassesPage.jsx";
 
 // Result types in tab order; the API returns one {count, items} per type (CLAUDE.md 7).
 const TYPES = ["classes", "puzzles", "teachers"];

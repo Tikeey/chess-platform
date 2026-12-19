@@ -236,6 +236,12 @@ class TeacherPuzzleTests(TestCase):
         attempt = client.post(f"/api/puzzles/{task_id}/attempts/").json()
         self.assertFalse(attempt["is_rated"])
 
+    def test_same_puzzle_twice_is_rejected(self):
+        client, _ = self.client_for("teacher")
+        self.assertEqual(client.post("/api/puzzles/", self.payload, format="json").status_code, 201)
+        response = client.post("/api/puzzles/", self.payload, format="json")
+        self.assertEqual(response.json()["fields"], {"position_fen": ["puzzle_duplicate"]})
+
     def test_validation_codes(self):
         client, _ = self.client_for("admin")
         cases = [
@@ -261,3 +267,15 @@ class ImportTests(TestCase):
         task = Task.objects.filter(source="lichess").first()
         # Stored solutions start with the student's move and end with one.
         self.assertEqual(len(task.solution) % 2, 1)
+
+    def test_import_keeps_edited_puzzles(self):
+        call_command("import_puzzles", stdout=StringIO(), stderr=StringIO())
+        task = Task.objects.filter(source="lichess").first()
+        original = task.title
+        Task.objects.filter(pk=task.pk).update(title="Edited by admin")
+        call_command("import_puzzles", stdout=StringIO(), stderr=StringIO())
+        task.refresh_from_db()
+        self.assertEqual(task.title, "Edited by admin")
+        call_command("import_puzzles", update=True, stdout=StringIO(), stderr=StringIO())
+        task.refresh_from_db()
+        self.assertEqual(task.title, original)

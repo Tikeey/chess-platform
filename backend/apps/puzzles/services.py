@@ -131,11 +131,16 @@ def create_task(user, *, title, difficulty, position_fen, solution, themes):
     except chess_logic.PuzzleError as error:
         field = "position_fen" if error.code == "invalid_fen" else "solution"
         raise ValidationError({field: [error.code]}, code=error.code) from None
+    solution_moves = " ".join(moves)
+    if Task.objects.filter(
+        created_by=user, position_fen=fen, solution_moves=solution_moves
+    ).exists():
+        raise ValidationError({"position_fen": ["puzzle_duplicate"]}, code="puzzle_duplicate")
     return Task.objects.create(
         title=title,
         difficulty=difficulty,
         position_fen=fen,
-        solution_moves=" ".join(moves),
+        solution_moves=solution_moves,
         themes=" ".join(themes),
         source=Task.Source.TEACHER,
         created_by=user,

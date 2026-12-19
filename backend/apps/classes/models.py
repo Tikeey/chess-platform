@@ -7,6 +7,8 @@ import secrets
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
 JOIN_CODE_LENGTH = 8
@@ -40,6 +42,15 @@ class Classroom(models.Model):
 
     class Meta:
         ordering = ["title", "id"]
+        constraints = [
+            models.UniqueConstraint("owner", Lower("title"), name="unique_class_title_per_owner"),
+            # A private class always has a join code, a public course never has one.
+            models.CheckConstraint(
+                condition=Q(type="private", join_code__isnull=False)
+                | Q(type="public", join_code__isnull=True),
+                name="join_code_only_for_private",
+            ),
+        ]
 
     def __str__(self):
         return self.title
@@ -91,6 +102,11 @@ class Lesson(models.Model):
 
     class Meta:
         ordering = ["level_no", "position", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "classroom", Lower("title"), name="unique_lesson_title_per_class"
+            )
+        ]
 
     def __str__(self):
         return self.title

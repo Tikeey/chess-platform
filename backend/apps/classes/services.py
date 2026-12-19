@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts.models import User
 from apps.core.exceptions import Conflict
+from apps.core.uniqueness import check_title_free
 from apps.puzzles.models import Attempt
 
 from .models import Classroom, Lesson, LessonTask, Membership, new_join_code
@@ -59,18 +60,31 @@ def _save_with_new_code(classroom):
                 classroom.save()
             return classroom
         except IntegrityError:
-            continue
+            # Not the code but the title, if the same form was sent twice at once.
+            check_title_free(
+                Classroom.objects.filter(owner=classroom.owner_id), classroom.title, classroom
+            )
     raise Conflict(code="join_code_unavailable")
 
 
 def create_classroom(user, **data):
     if data["type"] == Classroom.Type.PUBLIC and not is_admin(user):
         raise PermissionDenied(code="public_class_admin_only")
+    check_title_free(Classroom.objects.filter(owner=user), data["title"])
     classroom = Classroom(owner=user, **data)
     if classroom.is_public:
         classroom.save()
         return classroom
     return _save_with_new_code(classroom)
+
+
+def update_classroom(classroom, data):
+    own = Classroom.objects.filter(owner=classroom.owner_id)
+    check_title_free(own, data.get("title"), classroom)
+    for name, value in data.items():
+        setattr(classroom, name, value)
+    classroom.save()
+    return classroom
 
 
 def regenerate_code(classroom):
@@ -185,6 +199,7 @@ def _set_tasks(lesson, tasks):
 @transaction.atomic
 def save_lesson(classroom, data, lesson=None):
     tasks = data.pop("tasks", None)
+    check_title_free(classroom.lessons, data.get("title"), lesson)
     if not classroom.is_public:
         data["level_no"] = None  # levels exist only in public courses
     if lesson is None:

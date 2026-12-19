@@ -56,7 +56,7 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-Last updated: 2026-12-15 (all MVP features merged into main). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-19 (the database is persistent, seeding runs only on an empty one: branch `feature/stable-database`). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
@@ -81,8 +81,8 @@ Last updated: 2026-12-15 (all MVP features merged into main). Two people (each w
 - Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
 - Not built: QR codes, class materials (files), announcements, guest mode (Phase 2).
 - No CI; run the backend tests and `npm run check:i18n` before every commit.
-- After pulling new migrations: `docker compose exec backend python manage.py migrate`, then `seed_demo`.
-- After `seed_demo` everyone is logged out (it resets the demo passwords).
+- After pulling: `docker compose up -d --build` (migrations run on start). **Never run `seed_demo --reset`, `flush` or `docker compose down -v` on the user's database unless the user asks for exactly that** (section 11, Database).
+- The seeded rating history ends on 2026-12-07, so by the exam (2026-12-22) those students count as inactive (14 days) and the class comparison has no averages unless somebody solves new puzzles.
 
 ### Grading (40 points total)
 
@@ -353,6 +353,8 @@ The exam needs **5+ entities with PK and FK**. This draft is a starting point, s
 ```
 docker-compose.yml        db (PostgreSQL 17) + backend + frontend
 .env.example              optional overrides; the real .env is never committed
+scripts/db/               backup.sh, restore.sh (run inside the db container)
+backups/                  database backups (gitignored: they contain user data)
 backend/                  Django + DRF (Python 3.12, runs in Docker)
   config/                 settings.py (all config from env vars), urls.py
   apps/accounts/          User model, auth API, teacher requests, role permissions
@@ -366,7 +368,7 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
   apps/onboarding/        OnboardingTest, OnboardingTask: placement test, initial rating, course recommendations
   apps/search/            global search: one provider per entity type (services.PROVIDERS)
   apps/adminpanel/        admin-only API: stats, users, admin-wide lists, puzzle editing (section 8)
-  entrypoint.sh           migrate, then runserver
+  entrypoint.sh           migrate, seed_demo (only fills an empty database), runserver
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
   src/api/client.js       fetch wrapper: session cookie + X-CSRFToken
@@ -383,17 +385,27 @@ New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
 | Task | Command |
 |---|---|
 | Start everything | `docker compose up --build` → frontend http://localhost:5173, API http://localhost:8000/api/health/ |
-| Stop | `docker compose down` (add `-v` to also wipe the database) |
+| Stop | `docker compose down` (never add `-v`: it deletes the database) |
 | Make migrations | `docker compose exec backend python manage.py makemigrations` |
 | Backend tests | `docker compose exec backend python manage.py test` |
 | Django shell | `docker compose exec backend python manage.py shell` |
-| Seed demo data | `docker compose exec backend python manage.py seed_demo` (idempotent; demo logins are listed in `backend/apps/core/management/commands/seed_demo.py`) |
-| Re-import puzzles | `docker compose exec backend python manage.py import_puzzles [file.csv]` (Lichess CSV format; idempotent; seed_demo already runs it) |
+| Back up the database | `docker compose exec db sh /scripts/backup.sh [name]` → `backups/<name>.sql` |
+| Restore a backup | `docker compose exec db sh /scripts/restore.sh <name>`, then `docker compose restart backend` (saves the current data first) |
+| Seed demo data | automatic on the first start; `seed_demo` does nothing when the database has any user (demo logins are listed in `backend/apps/core/management/commands/seed_demo.py`) |
+| Start over with demo data | `docker compose exec backend python manage.py seed_demo --reset` (**deletes ALL data**, asks for the database name; back up first) |
+| Re-import puzzles | `docker compose exec backend python manage.py import_puzzles [file.csv]` (Lichess CSV format; adds missing puzzles and keeps existing ones; `--update` overwrites them) |
 | Create admin user | `docker compose exec backend python manage.py createsuperuser` (a superuser gets the `admin` role) |
 | Check translation keys | `cd frontend && npm run check:i18n` |
 | Frontend build | `cd frontend && npm run build` |
 
 Python is not installed on the host machine; run all backend commands inside the `backend` container. The dev server does not always notice **new** Python files (Windows bind mount): after adding a module, run `docker compose restart backend`.
+
+### Database
+- The PostgreSQL volume `chess-platform_pgdata` is the **single source of truth**. It survives rebuilds and `docker compose down`. The seed only fills an empty database and never changes existing rows.
+- Each student has their own local database. To work with the same data, send a backup file and restore it (never through git: it contains emails and password hashes).
+- New demo data for an existing database is entered through the UI or written as a data migration, never by re-running the seed.
+- Agents test on the test database (`manage.py test`) or on a separate Compose project (`docker compose -p <other name>`), and clean up anything they create in the real one.
+- **No duplicates, enforced by database constraints:** username and email (case-insensitive), class title per owner, lesson and assignment title per class (case-insensitive), one membership per class and user, one pending teacher request per user, Lichess id per puzzle. A private class always has a join code, a public course never. The same puzzle by the same teacher (position + solution) is refused in `create_task`. Form errors: `title_taken`, `puzzle_duplicate`; simultaneous identical requests get 409 `duplicate_record`.
 
 ### How the pieces connect
 - The browser only talks to Vite (port 5173). Vite proxies `/api` and `/media` to Django, so session and CSRF cookies are same-origin and no CORS setup is needed.
@@ -450,7 +462,6 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET /api/assignments/<id>/results/` | owner, admin | the results table: one row per approved student, one cell per puzzle |
 
 ### Still to add
-- Extend `seed_demo` as features land (users, puzzles, classes, lessons, assignments and a rating history are seeded already).
 - `docs/` is the students' area for presentation artifacts (section 3).
 
 ---
@@ -520,6 +531,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | 2026-12-07 | Puzzle rules in code: any checkmating move counts as correct; reopening a puzzle resumes the open attempt (a reload cannot undo a mistake); themes are hidden until the attempt ends (they are hints); a teacher's attempts at their own puzzles are never rated |
 | 2026-12-07 | Rating: `User.rating` holds the current value, every change goes through `apps.rating.services.apply_change` and writes a `RatingEvent`; built together with puzzles, ahead of the Dec 14–16 stage. The class tag on events comes with classes |
 | 2026-12-07 | Classes in code: model `Classroom` (the "Class" entity); the owner is not a member row; join codes are 8 characters without 0/O/1/I and case-insensitive; a declined student may ask again; pending or declined students cannot see a private class (404, no leaks); public course lessons are open to every logged-in user, joining only adds the course to "My classes" |
+| 2026-12-19 | Database (11): the volume is the single source of truth; seed_demo fills only an empty database (auto on first start), `--reset` is explicit; backup and restore scripts; unique titles and case-insensitive logins enforced by constraints; fixed Compose project name |
 | 2026-12-15 | Paid-part stub (6.9): access_tier on the user; premium needed by students to ask to join private classes; one-button demo checkout, cancelling keeps joined classes; aigerim and dmitry seeded as premium |
 | 2026-12-15 | Admin panel (8): users get full CRUD with self-protection and "owns classes" guards, rating not editable; classes and lessons reuse their own forms; puzzles lock position/solution after attempts and can be deleted only when unused |
 | 2026-12-15 | Search (7): one endpoint returns all three types; classes visible only to their people (approved members), teachers = role teacher with their visible classes; prefix matches first; min 2 characters, 20 items per type |

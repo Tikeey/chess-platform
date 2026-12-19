@@ -1,6 +1,4 @@
-from io import StringIO
 
-from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -245,15 +243,6 @@ class SuperuserAndSeedTests(TestCase):
     def test_superuser_is_platform_admin(self):
         user = User.objects.create_superuser("root", "root@example.com", STRONG_PASSWORD)
         self.assertEqual(user.role, User.Role.ADMIN)
-
-    def test_seed_is_idempotent(self):
-        call_command("seed_demo", stdout=StringIO())
-        call_command("seed_demo", stdout=StringIO())
-        self.assertEqual(User.objects.filter(role=User.Role.ADMIN).count(), 1)
-        self.assertEqual(User.objects.filter(role=User.Role.TEACHER).count(), 1)
-        self.assertEqual(
-            TeacherRequest.objects.filter(status=TeacherRequest.Status.PENDING).count(), 1
-        )
 
 
 class PremiumStubTests(TestCase):

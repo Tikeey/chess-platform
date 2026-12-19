@@ -1,15 +1,17 @@
-"""Create demo data for local development and the exam demo.
+"""Fill an EMPTY database with demo data. Runs on every backend start (entrypoint.sh).
 
     docker compose exec backend python manage.py seed_demo
+    docker compose exec backend python manage.py seed_demo --reset
 
-Safe to run many times: existing demo users are updated, not duplicated.
+The database is the source of truth, not this file: as soon as it has any user, the
+command changes nothing. `--reset` deletes ALL data and starts over, after a confirmation.
 These accounts are for the local demo only; never use them on a public server.
 Puzzles come from the bundled Lichess fixture (see import_puzzles).
 Classes and lessons come from apps/classes/seed.py, assignments from apps/assignments/seed.py. More data is added as features land.
 """
 from django.core.management import call_command
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import AccessTier, OnboardingStatus, TeacherRequest, User
@@ -40,10 +42,38 @@ PENDING_TEACHER_REQUEST = ("dmitry", "I coach the chess club at my school and wa
 
 
 class Command(BaseCommand):
-    help = "Create or refresh demo data (users, puzzles, classes and lessons)."
+    help = "Fill an empty database with demo data; an existing one is left alone."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset", action="store_true", help="delete ALL data first, real accounts included"
+        )
+        parser.add_argument(
+            "--no-input", action="store_false", dest="interactive", help="reset without asking"
+        )
 
     @transaction.atomic
-    def handle(self, *args, **options):
+    def handle(self, *args, reset, interactive, **options):
+        if User.objects.exists():
+            if not reset:
+                self.stdout.write("The database already has data: nothing changed.")
+                return
+            self._reset(interactive)
+        self._seed()
+
+    def _reset(self, interactive):
+        if interactive:
+            name = connection.settings_dict["NAME"]
+            self.stdout.write(
+                f"This deletes ALL data in '{name}': {User.objects.count()} users with their "
+                "classes, attempts and ratings. Save a copy first: "
+                "docker compose exec db sh /scripts/backup.sh"
+            )
+            if input(f"Type the database name ({name}) to continue: ").strip() != name:
+                raise CommandError("Cancelled, nothing changed.")
+        call_command("flush", interactive=False, stdout=self.stdout)
+
+    def _seed(self):
         for username, email, role, language, password in DEMO_USERS:
             user, created = User.objects.update_or_create(
                 username=username,

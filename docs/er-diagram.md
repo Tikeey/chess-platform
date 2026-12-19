@@ -1,6 +1,6 @@
 # ER diagram
 
-The tables that really exist in the database (13 entities, generated from the Django models
+The tables that really exist in the database (14 entities, generated from the Django models
 on 2026-12-19). Update it together with the models. Service columns of Django's user table
 (`first_name`, `last_name`, `is_staff`, `is_superuser`, `last_login`) and Django's own tables
 are left out. In the code, Class is the model `Classroom` and ClassMembership is `Membership`.
@@ -15,6 +15,8 @@ erDiagram
     Class ||--o{ ClassMembership : "classroom"
     User ||--o{ ClassMembership : "user"
     Class ||--o{ Lesson : "classroom"
+    Lesson ||--o{ LessonRead : "lesson"
+    User ||--o{ LessonRead : "user"
     Lesson ||--o{ LessonTask : "lesson"
     Task ||--o{ LessonTask : "task"
     User |o--o{ Task : "created_by"
@@ -83,6 +85,12 @@ erDiagram
         text content
         smallint level_no
         int position
+        timestamptz created_at
+    }
+    LessonRead {
+        bigint id PK
+        bigint lesson_id FK
+        bigint user_id FK
         timestamptz created_at
     }
     LessonTask {

@@ -4,9 +4,9 @@ import random
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import F, Func
+from django.db.models import Count, F, Func, Q
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.core.exceptions import Conflict
 from apps.rating import elo
@@ -160,6 +160,55 @@ def pick_next_task(user):
     return Task.objects.get(pk=random.choice(candidates))
 
 
+def next_in_set(user, task_ids, after):
+    """The next puzzle of a lesson or an assignment after puzzle `after`: the first one
+    still not solved, going round to the beginning. Returns (task or None, all_solved)."""
+    solved = set(
+        Attempt.objects.filter(
+            user=user, task_id__in=task_ids, status=Attempt.Status.SOLVED
+        ).values_list("task_id", flat=True)
+    )
+    start = task_ids.index(after) + 1 if after in task_ids else 0
+    for task_id in task_ids[start:] + task_ids[:start]:
+        if task_id not in solved and task_id != after:
+            return Task.objects.get(pk=task_id), False
+    return None, set(task_ids) <= solved
+
+
+# --- the solution ---
+
+SOLUTION_AVAILABLE = "available"
+SOLUTION_IN_ASSIGNMENT = "in_assignment"
+
+
+def solution_state(user, task):
+    """May the user see the solution? After solving the puzzle: always. After a failed
+    attempt: yes, unless it is homework that can still be handed in on time (then it would
+    be enough to fail once and copy the answer). Otherwise None: try it first."""
+    if task.created_by_id == user.pk:
+        return SOLUTION_AVAILABLE
+    statuses = set(Attempt.objects.filter(user=user, task=task).values_list("status", flat=True))
+    if Attempt.Status.SOLVED in statuses:
+        return SOLUTION_AVAILABLE
+    if Attempt.Status.FAILED not in statuses:
+        return None
+    homework = task.assignments.filter(
+        due_at__gt=timezone.now(),
+        classroom__memberships__user=user,
+        classroom__memberships__status="approved",
+    )
+    return SOLUTION_IN_ASSIGNMENT if homework.exists() else SOLUTION_AVAILABLE
+
+
+def get_solution(user, task):
+    if solution_state(user, task) != SOLUTION_AVAILABLE:
+        raise PermissionDenied(code="solution_locked")
+    return chess_logic.solution_steps(task)
+
+
+# --- creating and editing puzzles ---
+
+
 @transaction.atomic
 def create_task(user, *, title, difficulty, position_fen, solution, themes):
     """Create a teacher puzzle after checking the FEN and every move on the server."""
@@ -169,10 +218,7 @@ def create_task(user, *, title, difficulty, position_fen, solution, themes):
         field = "position_fen" if error.code == "invalid_fen" else "solution"
         raise ValidationError({field: [error.code]}, code=error.code) from None
     solution_moves = " ".join(moves)
-    if Task.objects.filter(
-        created_by=user, position_fen=fen, solution_moves=solution_moves
-    ).exists():
-        raise ValidationError({"position_fen": ["puzzle_duplicate"]}, code="puzzle_duplicate")
+    _check_not_duplicate(user.pk, fen, solution_moves)
     return Task.objects.create(
         title=title,
         difficulty=difficulty,
@@ -182,3 +228,65 @@ def create_task(user, *, title, difficulty, position_fen, solution, themes):
         source=Task.Source.TEACHER,
         created_by=user,
     )
+
+
+def _check_not_duplicate(author_id, fen, solution_moves, task=None):
+    if author_id is None:
+        return
+    same = Task.objects.filter(created_by=author_id, position_fen=fen, solution_moves=solution_moves)
+    if task is not None:
+        same = same.exclude(pk=task.pk)
+    if same.exists():
+        raise ValidationError({"position_fen": ["puzzle_duplicate"]}, code="puzzle_duplicate")
+
+
+# The author trying their own puzzle does not count as usage (such attempts are unrated).
+OTHERS = Q(attempts__created_at__isnull=False) & (
+    Q(created_by__isnull=True) | ~Q(attempts__user=F("created_by"))
+)
+
+
+def managed_tasks():
+    """Puzzles with usage counts, for the people who edit them."""
+    return Task.objects.select_related("created_by").annotate(
+        attempts_count=Count("attempts", filter=OTHERS, distinct=True),
+        used_count=Count("lesson_tasks", distinct=True) + Count("assignment_tasks", distinct=True),
+    )
+
+
+def _others_attempts(task):
+    return task.attempts.exclude(user=task.created_by_id)
+
+
+@transaction.atomic
+def update_task(task, *, position_fen=None, solution=None, themes=None, **data):
+    if position_fen is not None or solution is not None:
+        fen = position_fen if position_fen is not None else task.position_fen
+        moves = solution if solution is not None else task.solution
+        if fen != task.position_fen or moves != task.solution:
+            if _others_attempts(task).exists():
+                # Old attempts and their rating were earned on the old position.
+                raise Conflict(code="puzzle_has_attempts")
+            try:
+                fen, moves = chess_logic.validate_puzzle(fen, moves)
+            except chess_logic.PuzzleError as error:
+                field = "position_fen" if error.code == "invalid_fen" else "solution"
+                raise ValidationError({field: [error.code]}, code=error.code) from None
+            _check_not_duplicate(task.created_by_id, fen, " ".join(moves), task)
+            # Only the author's own tries are left; they belong to the old position.
+            task.attempts.all().delete()
+            task.position_fen = fen
+            task.solution_moves = " ".join(moves)
+    if themes is not None:
+        task.themes = " ".join(themes)
+    for field, value in data.items():
+        setattr(task, field, value)
+    task.save()
+    return task
+
+
+def delete_task(task):
+    if _others_attempts(task).exists() or task.lesson_tasks.exists() or task.assignment_tasks.exists():
+        # Attempts carry rating history; lessons and assignments would lose a puzzle.
+        raise Conflict(code="puzzle_in_use")
+    task.delete()

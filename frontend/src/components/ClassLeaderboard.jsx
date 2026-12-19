@@ -38,7 +38,7 @@ export default function ClassLeaderboard({ classId }) {
           <tbody>
             {data.members.map((row) => (
               <tr key={row.user.id} className={row.user.id === user.id ? "is-me" : ""}>
-                <td className="center rank">{row.rank}</td>
+                <td className="center rank">{row.rank ?? "—"}</td>
                 <td>{row.user.username}</td>
                 <td>
                   <strong>{row.rating}</strong>
@@ -47,6 +47,7 @@ export default function ClassLeaderboard({ classId }) {
                   {row.class_points > 0 ? `+${row.class_points}` : row.class_points}
                 </td>
                 <td>
+                  {!row.level_known && <span className="muted small">{t("leaderboard.noLevel")} · </span>}
                   {row.active ? (
                     <span className="badge result-solved">{t("leaderboard.active")}</span>
                   ) : (

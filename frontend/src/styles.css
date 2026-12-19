@@ -590,6 +590,8 @@ textarea:focus-visible {
 
 .class-card .badge {
   justify-self: start;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .clamp {
@@ -818,8 +820,54 @@ textarea:focus-visible {
   }
 }
 
-.class-card.closed:hover {
-  border-color: var(--line);
+.class-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.class-card-badges:empty {
+  display: none;
+}
+
+.lock {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.35em;
+  vertical-align: -0.1em;
+  color: var(--warn);
+}
+
+.solution {
+  display: grid;
+  gap: 10px;
+}
+
+.solution-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.solution .chip {
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.solution .chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.premium-banner {
+  margin-bottom: 16px;
+  border-color: var(--warn);
+}
+
+.join-panel > :first-child {
+  margin-top: 0;
 }
 
 /* Assignments */
@@ -999,7 +1047,7 @@ textarea:focus-visible {
 .chip {
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--line);
   font-size: 0.85rem;
 }
 @media (max-width: 720px) {

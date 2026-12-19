@@ -17,6 +17,8 @@ from .serializers import (
     MoveSerializer,
     TaskCreateSerializer,
     TaskDetailSerializer,
+    TaskManageSerializer,
+    TaskUpdateSerializer,
     task_summaries,
 )
 
@@ -31,12 +33,17 @@ def task_detail(user, task):
     # Imported here: the onboarding app depends on puzzles.
     from apps.onboarding.services import open_test_task
 
+    solution = services.solution_state(user, task)
+    data = TaskDetailSerializer(task, context={"results": results}).data
+    if solution != services.SOLUTION_AVAILABLE:
+        data["source_url"] = None  # the Lichess game shows the solution
     return {
-        **TaskDetailSerializer(task, context={"results": results}).data,
+        **data,
         "attempt": AttemptSerializer(open_attempt).data if open_attempt else None,
         "is_rated": open_attempt.is_rated
         if open_attempt
         else services.counts_for_rating(user, task) and open_test_task(user, task) is None,
+        "solution": solution,
     }
 
 
@@ -45,7 +52,7 @@ class TaskPagination(PageNumberPagination):
 
 
 class TaskListView(ListCreateAPIView):
-    """GET: list puzzles (`?q=&min_rating=&max_rating=&status=new|solved|failed`).
+    """GET: list puzzles (`?q=&min_rating=&max_rating=&status=new|started|solved|failed`).
     POST: a teacher or admin creates a puzzle."""
 
     pagination_class = TaskPagination
@@ -72,6 +79,12 @@ class TaskListView(ListCreateAPIView):
         result = params.get("status")
         if result == "new":
             queryset = queryset.exclude(attempts__user=user)
+        elif result == "started":
+            # Left in the middle of the first attempt.
+            own = Attempt.objects.filter(user=user)
+            queryset = queryset.filter(
+                pk__in=own.filter(status=Attempt.Status.IN_PROGRESS).values("task_id")
+            ).exclude(pk__in=own.filter(finished_at__isnull=False).values("task_id"))
         elif result == "solved":
             queryset = queryset.filter(attempts__user=user, attempts__status="solved")
         elif result == "failed":
@@ -102,11 +115,82 @@ class TaskDetailView(APIView):
 
 
 class NextTaskView(APIView):
-    """A new puzzle near the user's rating, or {"task": null} when all are tried."""
+    """What to solve next. By default: a new puzzle near the user's rating. With
+    `?lesson=` or `?assignment=` (and `?after=<puzzle id>`): the next unsolved puzzle of
+    that set; `all_solved` tells whether the set is finished when there is none."""
+
+    def _set(self, request):
+        """Ids of the puzzles of the lesson or assignment in their order, or None."""
+        # Imported here: classes and assignments depend on puzzles.
+        from apps.assignments.services import get_assignment
+        from apps.classes.services import get_lesson
+
+        params = request.query_params
+        if params.get("lesson", "").isdigit():
+            links = get_lesson(request.user, int(params["lesson"])).lesson_tasks
+        elif params.get("assignment", "").isdigit():
+            links = get_assignment(request.user, int(params["assignment"])).assignment_tasks
+        else:
+            return None
+        return list(links.values_list("task_id", flat=True))
 
     def get(self, request):
-        task = services.pick_next_task(request.user)
-        return Response({"task": task_summaries(request.user, [task])[0] if task else None})
+        task_ids = self._set(request)
+        if task_ids is None:
+            task, all_solved = services.pick_next_task(request.user), False
+        else:
+            after = request.query_params.get("after", "")
+            task, all_solved = services.next_in_set(
+                request.user, task_ids, int(after) if after.isdigit() else None
+            )
+        return Response(
+            {
+                "task": task_summaries(request.user, [task])[0] if task else None,
+                "all_solved": all_solved,
+            }
+        )
+
+
+class SolutionView(APIView):
+    """The solution move by move, after a finished attempt (see services.solution_state)."""
+
+    def get(self, request, pk):
+        task = get_object_or_404(Task, pk=pk)
+        return Response({"steps": services.get_solution(request.user, task)})
+
+
+class MyTaskListView(APIView):
+    """The puzzles the current teacher has created, with solutions and usage."""
+
+    permission_classes = [IsTeacherOrAdmin]
+
+    def get(self, request):
+        paginator = TaskPagination()
+        mine = services.managed_tasks().filter(created_by=request.user).order_by("-created_at", "-id")
+        page = paginator.paginate_queryset(mine, request, view=self)
+        return paginator.get_paginated_response(TaskManageSerializer(page, many=True).data)
+
+
+class MyTaskDetailView(APIView):
+    """Edit or delete an own puzzle; the rules are the same as in the admin panel."""
+
+    permission_classes = [IsTeacherOrAdmin]
+
+    def _task(self, pk):
+        return get_object_or_404(services.managed_tasks(), pk=pk, created_by=self.request.user)
+
+    def get(self, request, pk):
+        return Response(TaskManageSerializer(self._task(pk)).data)
+
+    def patch(self, request, pk):
+        serializer = TaskUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        services.update_task(self._task(pk), **serializer.validated_data)
+        return Response(TaskManageSerializer(self._task(pk)).data)
+
+    def delete(self, request, pk):
+        services.delete_task(self._task(pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class StartAttemptView(APIView):

@@ -169,6 +169,42 @@ class MeTests(TestCase):
         self.assertEqual(response.json()["code"], "not_authenticated")
 
 
+class PasswordChangeTests(TestCase):
+    NEW = "Bishop-Pin-2027"
+
+    def setUp(self):
+        self.user = make_user("player")
+        self.client = APIClient()
+        self.client.force_login(self.user)
+
+    def change(self, current, new):
+        return self.client.post(
+            reverse("password-change"),
+            {"current_password": current, "new_password": new},
+            format="json",
+        )
+
+    def test_change_keeps_this_session_and_ends_others(self):
+        other_device = APIClient()
+        other_device.force_login(self.user)
+        self.assertEqual(self.change(STRONG_PASSWORD, self.NEW).status_code, 204)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NEW))
+        self.assertEqual(self.client.get(reverse("me")).json()["user"]["username"], "player")
+        self.assertIsNone(other_device.get(reverse("me")).json()["user"])
+
+    def test_wrong_current_and_weak_new_password(self):
+        fields = self.change("nope", "12345678").json()["fields"]
+        self.assertEqual(fields["current_password"], ["wrong_password"])
+        self.assertIn("password_too_common", fields["new_password"])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(STRONG_PASSWORD))
+
+    def test_needs_login(self):
+        self.client.logout()
+        self.assertEqual(self.change(STRONG_PASSWORD, self.NEW).status_code, 403)
+
+
 class TeacherRequestTests(TestCase):
     def setUp(self):
         self.client = APIClient()

@@ -107,3 +107,35 @@ class TaskCreateSerializer(serializers.Serializer):
         if not all(THEME_RE.match(theme) for theme in themes):
             raise serializers.ValidationError("invalid_theme", code="invalid_theme")
         return themes
+
+
+class TaskManageSerializer(serializers.ModelSerializer):
+    """For those who edit the puzzle (its author and admins): with the solution."""
+
+    solution = serializers.SerializerMethodField()
+    themes = serializers.SerializerMethodField()
+    created_by = serializers.CharField(source="created_by.username", default=None, read_only=True)
+    attempts_count = serializers.IntegerField(read_only=True, default=0)
+    used_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = Task
+        fields = [
+            "id", "title", "difficulty", "position_fen", "solution", "themes", "source",
+            "source_id", "source_url", "created_by", "created_at", "attempts_count", "used_count",
+        ]
+
+    def get_solution(self, task):
+        return task.solution_moves.split()
+
+    def get_themes(self, task):
+        return task.theme_list
+
+
+class TaskUpdateSerializer(TaskCreateSerializer):
+    """Same checks as TaskCreateSerializer; every field optional for PATCH."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.required = False

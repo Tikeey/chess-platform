@@ -1,42 +1,23 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import ClassCard from "../components/ClassCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 
-const SCOPES = ["mine", "public"];
+const SCOPES = ["mine", "public", "private"];
 
-export function ClassCard({ classroom }) {
-  const { t } = useTranslation();
-  // With a pending or declined request the class is not open yet, so the card is not a link.
-  const open = ["owner", "approved", null].includes(classroom.my_status) || classroom.type === "public";
-  const Card = open ? Link : "div";
+// Courses of the student's level first; nobody's level is known before the test, and
+// then beginner courses are the safe choice (same rule as after onboarding, 6.1).
+function isRecommended(classroom, user) {
   return (
-    <Card className={`class-card${open ? "" : " closed"}`} to={open ? `/classes/${classroom.id}` : undefined}>
-      <span className="class-card-head">
-        <strong>{classroom.title}</strong>
-        <span className={`badge type-${classroom.type}`}>{t(`classes.type.${classroom.type}`)}</span>
-      </span>
-      {classroom.description && <span className="muted clamp">{classroom.description}</span>}
-      <span className="muted small">
-        {[
-          classroom.level && t(`levels.${classroom.level}`),
-          t("classes.lessonsCount", { count: classroom.lessons_count }),
-          t("classes.membersCount", { count: classroom.members_count }),
-          t("classes.by", { name: classroom.owner.username }),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
-      {classroom.my_status && classroom.my_status !== "approved" && (
-        <span className={`badge status-${classroom.my_status}`}>
-          {t(`classes.myStatus.${classroom.my_status}`)}
-        </span>
-      )}
-    </Card>
+    user.role === "student" &&
+    classroom.type === "public" &&
+    !classroom.my_status &&
+    classroom.level === (user.level ?? "beginner")
   );
 }
 
@@ -44,7 +25,8 @@ export default function ClassesPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [scope, setScope] = useState("mine");
+  const [params, setParams] = useSearchParams();
+  const scope = SCOPES.includes(params.get("tab")) ? params.get("tab") : null;
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [code, setCode] = useState("");
@@ -53,13 +35,18 @@ export default function ClassesPage() {
     let cancelled = false;
     setItems(null);
     setError(null);
-    api(`/classes/?scope=${scope}`)
-      .then((data) => !cancelled && setItems(data))
+    api(`/classes/?scope=${scope ?? "mine"}`)
+      .then((data) => {
+        if (cancelled) return;
+        // Somebody without classes starts at the catalog, not at an empty list.
+        if (!scope) setParams({ tab: data.length ? "mine" : "public" }, { replace: true });
+        else setItems(data);
+      })
       .catch((err) => !cancelled && setError(err));
     return () => {
       cancelled = true;
     };
-  }, [scope]);
+  }, [scope, setParams]);
 
   function handleJoin(event) {
     event.preventDefault();
@@ -68,6 +55,11 @@ export default function ClassesPage() {
   }
 
   const canCreate = user.role === "teacher" || user.role === "admin";
+  const showPremium = scope === "private" && user.role === "student" && user.access_tier !== "premium";
+  const sorted = items && [
+    ...items.filter((item) => isRecommended(item, user)),
+    ...items.filter((item) => !isRecommended(item, user)),
+  ];
 
   return (
     <section>
@@ -104,21 +96,31 @@ export default function ClassesPage() {
             role="tab"
             aria-selected={scope === value}
             className={scope === value ? "active" : ""}
-            onClick={() => setScope(value)}
+            onClick={() => setParams({ tab: value }, { replace: true })}
           >
             {t(`classes.scope.${value}`)}
           </button>
         ))}
       </div>
 
+      {showPremium && (
+        <div className="card premium-banner">
+          <h2>{t("classes.premiumBanner.title")}</h2>
+          <p>{t("classes.premiumBanner.text")}</p>
+          <Link className="button" to={`/premium?next=${encodeURIComponent("/classes?tab=private")}`}>
+            {t("join.getPremium")}
+          </Link>
+        </div>
+      )}
+
       <FormErrors messages={error ? describeError(error, t).form : []} />
       {!items && !error && <p className="muted">{t("common.loading")}</p>}
       {items?.length === 0 && (
-        <p className="muted">{scope === "mine" ? t("classes.emptyMine") : t("classes.emptyPublic")}</p>
+        <p className="muted">{t(`classes.empty.${scope}`)}</p>
       )}
       <div className="class-grid">
-        {items?.map((classroom) => (
-          <ClassCard key={classroom.id} classroom={classroom} />
+        {sorted?.map((classroom) => (
+          <ClassCard key={classroom.id} classroom={classroom} recommended={isRecommended(classroom, user)} />
         ))}
       </div>
     </section>

@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
@@ -13,11 +13,13 @@ const EMPTY = { title: "", difficulty: "1200", position_fen: "", solution: "", t
 
 // Teacher form (CLAUDE.md 6.3): paste a FEN and the solution moves, see a live preview.
 // The server checks the FEN and every move before saving.
-// With an :id (route /admin/puzzles/:id) it is the admin's edit form (CLAUDE.md 8):
-// once a puzzle has attempts, its position and solution are locked.
+// With an :id it is the edit form, for the admin (/admin/puzzles/:id) or for the author
+// (/puzzles/mine/:id). Once a puzzle has attempts, its position and solution are locked.
 export default function PuzzleCreatePage() {
   const { t } = useTranslation();
   const { id } = useParams();
+  const fromAdmin = useLocation().pathname.startsWith("/admin");
+  const listPath = fromAdmin ? "/admin/puzzles" : "/puzzles/mine"; // the same path in the API
   const navigate = useNavigate();
   const [form, setForm] = useState(id ? null : EMPTY);
   const [locked, setLocked] = useState(false);
@@ -26,7 +28,7 @@ export default function PuzzleCreatePage() {
 
   useEffect(() => {
     if (!id) return;
-    api(`/admin/puzzles/${id}/`)
+    api(`${listPath}/${id}/`)
       .then((task) => {
         setForm({
           title: task.title,
@@ -38,7 +40,7 @@ export default function PuzzleCreatePage() {
         setLocked(task.attempts_count > 0);
       })
       .catch(setError);
-  }, [id]);
+  }, [id, listPath]);
 
   const preview = useMemo(() => {
     try {
@@ -61,11 +63,11 @@ export default function PuzzleCreatePage() {
         delete body.position_fen;
         delete body.solution;
       }
-      const task = await api(id ? `/admin/puzzles/${id}/` : "/puzzles/", {
+      const task = await api(id ? `${listPath}/${id}/` : "/puzzles/", {
         method: id ? "PATCH" : "POST",
         body,
       });
-      navigate(id ? "/admin/puzzles" : `/puzzles/${task.id}`);
+      navigate(id ? listPath : `/puzzles/${task.id}`);
     } catch (err) {
       setError(err);
       setSubmitting(false);
@@ -79,7 +81,7 @@ export default function PuzzleCreatePage() {
     <section>
       {id && (
         <p>
-          <Link to="/admin/puzzles">← {t("admin.nav.puzzles")}</Link>
+          <Link to={listPath}>← {t(fromAdmin ? "admin.nav.puzzles" : "puzzles.mine")}</Link>
         </p>
       )}
       <h1>{id ? t("admin.puzzles.editTitle") : t("puzzleForm.title")}</h1>

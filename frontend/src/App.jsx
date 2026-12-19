@@ -15,6 +15,7 @@ import LeaderboardPage from "./pages/LeaderboardPage.jsx";
 import LessonFormPage from "./pages/LessonFormPage.jsx";
 import LessonPage from "./pages/LessonPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import MyPuzzlesPage from "./pages/MyPuzzlesPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import OnboardingPage from "./pages/OnboardingPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
@@ -68,6 +69,8 @@ export default function App() {
         </Route>
         <Route element={<RequireAuth roles={["teacher", "admin"]} />}>
           <Route path="puzzles/new" element={<PuzzleCreatePage />} />
+          <Route path="puzzles/mine" element={<MyPuzzlesPage />} />
+          <Route path="puzzles/mine/:id" element={<PuzzleCreatePage />} />
           <Route path="classes/new" element={<ClassFormPage />} />
         </Route>
         <Route element={<RequireAuth roles={["admin"]} />}>

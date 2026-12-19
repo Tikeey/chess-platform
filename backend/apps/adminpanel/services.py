@@ -1,19 +1,16 @@
 """Admin panel rules (CLAUDE.md 8). Every endpoint here is admin-only (IsPlatformAdmin).
 
 Classes and lessons are created, edited and deleted through their own endpoints, which
-already let an admin manage any class; this app adds the admin-wide lists, user
-management and puzzle editing.
+already let an admin manage any class; this app adds the admin-wide lists and user
+management. Puzzles are edited with the same rules as in apps.puzzles.services.
 """
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import AccessTier, TeacherRequest, User
-from apps.assignments.models import AssignmentTask
-from apps.classes.models import Classroom, Lesson, LessonTask, Membership
+from apps.classes.models import Classroom, Lesson, Membership
 from apps.core.exceptions import Conflict
-from apps.puzzles import chess_logic
 from apps.puzzles.models import Attempt, Task
 
 
@@ -102,48 +99,6 @@ def delete_user(admin, user):
         # Deleting the owner would silently delete whole classes with other students' work.
         raise Conflict(code="user_owns_classes")
     user.delete()
-
-
-# --- puzzles -------------------------------------------------------------------------
-
-
-def puzzle_usage(task):
-    return {
-        "attempts": Attempt.objects.filter(task=task).count(),
-        "lessons": LessonTask.objects.filter(task=task).count(),
-        "assignments": AssignmentTask.objects.filter(task=task).count(),
-    }
-
-
-def update_task(task, *, position_fen=None, solution=None, themes=None, **data):
-    if position_fen is not None or solution is not None:
-        fen = position_fen if position_fen is not None else task.position_fen
-        moves = solution if solution is not None else task.solution_moves.split()
-        changed = fen != task.position_fen or moves != task.solution_moves.split()
-        if changed:
-            if Attempt.objects.filter(task=task).exists():
-                # Old attempts and their rating were earned on the old position.
-                raise Conflict(code="puzzle_has_attempts")
-            try:
-                fen, moves = chess_logic.validate_puzzle(fen, moves)
-            except chess_logic.PuzzleError as error:
-                field = "position_fen" if error.code == "invalid_fen" else "solution"
-                raise ValidationError({field: [error.code]}, code=error.code) from None
-            task.position_fen = fen
-            task.solution_moves = " ".join(moves)
-    if themes is not None:
-        task.themes = " ".join(themes)
-    for field, value in data.items():
-        setattr(task, field, value)
-    task.save()
-    return task
-
-
-def delete_task(task):
-    if any(puzzle_usage(task).values()):
-        # Attempts carry rating history; lessons and assignments would lose a puzzle.
-        raise Conflict(code="puzzle_in_use")
-    task.delete()
 
 
 def search_filter(queryset, query, *fields):

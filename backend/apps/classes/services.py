@@ -1,4 +1,7 @@
 """Class rules (CLAUDE.md 4, 6.2): who sees and manages a class, joining and approval."""
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -9,7 +12,7 @@ from apps.core.exceptions import Conflict
 from apps.core.uniqueness import check_title_free
 from apps.puzzles.models import Attempt
 
-from .models import Classroom, Lesson, LessonTask, Membership, new_join_code
+from .models import Classroom, Lesson, LessonRead, LessonTask, Membership, new_join_code
 
 
 def is_admin(user):
@@ -28,7 +31,10 @@ def membership_status(user, classroom):
 
 
 def can_view(user, classroom):
-    """Public courses are open to everyone; a private class only to its people."""
+    """May the user see what is inside: lessons, assignments and the leaderboard?
+
+    Public courses are open to everyone; a private class only to its people. Its card
+    (title, description, teacher, numbers) is visible to every logged-in user (6.2)."""
     if classroom.is_public or can_manage(user, classroom):
         return True
     return Membership.objects.filter(
@@ -36,10 +42,18 @@ def can_view(user, classroom):
     ).exists()
 
 
-def get_viewable(user, pk):
-    """The class, or 404 when it does not exist or the user may not see it (no leaks)."""
+def get_listed(pk):
+    """Any class, private ones too: enough for its card and for a join request."""
     classroom = Classroom.objects.select_related("owner").filter(pk=pk).first()
-    if classroom is None or not can_view(user, classroom):
+    if classroom is None:
+        raise NotFound()
+    return classroom
+
+
+def get_viewable(user, pk):
+    """The class, or 404 when it does not exist or the user may not see what is inside."""
+    classroom = get_listed(pk)
+    if not can_view(user, classroom):
         raise NotFound()
     return classroom
 
@@ -93,10 +107,15 @@ def regenerate_code(classroom):
     return _save_with_new_code(classroom)
 
 
-@transaction.atomic
-def join_public(user, classroom):
-    if not classroom.is_public:
-        raise Conflict(code="join_code_required")
+def join(user, classroom):
+    """A public course is joined at once, a private class gets a request (6.2)."""
+    if classroom.is_public:
+        _join_public(user, classroom)
+    else:
+        request_join(user, classroom)
+
+
+def _join_public(user, classroom):
     if classroom.owner_id == user.pk:
         raise Conflict(code="already_owner")
     Membership.objects.update_or_create(
@@ -128,7 +147,7 @@ def _check_premium(user):
 def request_join(user, classroom):
     """A join request to a private class; the owner accepts or rejects it.
 
-    A rejected student may ask again (the owner sees the new request)."""
+    A rejected student may ask again after JOIN_RETRY_HOURS (no spam)."""
     if classroom.owner_id == user.pk:
         raise Conflict(code="already_owner")
     membership = (
@@ -141,6 +160,8 @@ def request_join(user, classroom):
         raise Conflict(code="already_member")
     if membership.status == Membership.Status.PENDING:
         raise Conflict(code="join_request_pending")
+    if retry_at(membership):
+        raise Conflict(code="join_retry_later")
     _check_premium(user)
     membership.status = Membership.Status.PENDING
     membership.decided_at = None
@@ -148,10 +169,24 @@ def request_join(user, classroom):
     return membership
 
 
+def retry_at(membership):
+    """When a declined student may ask again, or None if they may do it now."""
+    if membership.status != Membership.Status.REJECTED or membership.decided_at is None:
+        return None
+    allowed = membership.decided_at + timedelta(hours=settings.JOIN_RETRY_HOURS)
+    return allowed if allowed > timezone.now() else None
+
+
 def leave(user, classroom):
+    """Leave a class or withdraw a pending request. A declined request stays, otherwise
+    "withdraw and ask again" would get around the waiting time."""
     if classroom.owner_id == user.pk:
         raise Conflict(code="owner_cannot_leave")
-    deleted, _ = Membership.objects.filter(classroom=classroom, user=user).delete()
+    deleted, _ = (
+        Membership.objects.filter(classroom=classroom, user=user)
+        .exclude(status=Membership.Status.REJECTED)
+        .delete()
+    )
     if not deleted:
         raise Conflict(code="not_a_member")
 
@@ -169,7 +204,9 @@ def get_membership_for_manager(user, pk):
 def decide(user, membership_id, approve):
     membership = get_membership_for_manager(user, membership_id)
     membership = Membership.objects.select_for_update().get(pk=membership.pk)
-    if membership.status != Membership.Status.PENDING:
+    # A declined student can still be accepted: the owner may have clicked the wrong button.
+    allowed = {Membership.Status.PENDING} | ({Membership.Status.REJECTED} if approve else set())
+    if membership.status not in allowed:
         raise Conflict(code="membership_not_pending")
     membership.status = Membership.Status.APPROVED if approve else Membership.Status.REJECTED
     membership.decided_at = timezone.now()
@@ -248,10 +285,22 @@ def solved_task_ids(user, task_ids):
 
 
 def lesson_progress(user, lessons):
-    """{lesson_id: True/False} for lessons with puzzles: done = every puzzle solved once."""
+    """{lesson_id: done}. With puzzles: every puzzle solved once; without: marked as read."""
     links = LessonTask.objects.filter(lesson__in=lessons).values_list("lesson_id", "task_id")
     by_lesson = {}
     for lesson_id, task_id in links:
         by_lesson.setdefault(lesson_id, set()).add(task_id)
     solved = solved_task_ids(user, {task for tasks in by_lesson.values() for task in tasks})
-    return {lesson_id: tasks <= solved for lesson_id, tasks in by_lesson.items()}
+    read = set(
+        LessonRead.objects.filter(user=user, lesson__in=lessons).values_list("lesson_id", flat=True)
+    )
+    return {
+        lesson.id: by_lesson[lesson.id] <= solved if lesson.id in by_lesson else lesson.id in read
+        for lesson in lessons
+    }
+
+
+def mark_read(user, lesson):
+    if lesson.lesson_tasks.exists():
+        raise Conflict(code="lesson_has_puzzles")
+    LessonRead.objects.get_or_create(lesson=lesson, user=user)

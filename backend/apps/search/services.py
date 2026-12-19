@@ -8,8 +8,7 @@ from django.conf import settings
 from django.db.models import Case, IntegerField, Q, Value, When
 
 from apps.accounts.models import User
-from apps.classes.models import Classroom, Membership
-from apps.classes.services import is_admin
+from apps.classes.models import Classroom
 from apps.puzzles.models import Task
 
 
@@ -24,21 +23,9 @@ def _prefix_first(queryset, field, query):
     ).order_by("prefix", field, "id")
 
 
-def visible_classes(user):
-    """Public courses, plus private classes the user owns or is an approved member of.
-    Admins see everything. Never pending or rejected classes (no leaks, 6.2)."""
-    if is_admin(user):
-        return Classroom.objects.all()
-    member_of = Membership.objects.filter(
-        user=user, status=Membership.Status.APPROVED
-    ).values("classroom_id")
-    return Classroom.objects.filter(
-        Q(type=Classroom.Type.PUBLIC) | Q(owner=user) | Q(pk__in=member_of)
-    )
-
-
 def search_classes(user, query):
-    matches = visible_classes(user).filter(
+    # Private classes too: their card is public, what is inside is not (6.2).
+    matches = Classroom.objects.filter(
         Q(title__icontains=query) | Q(description__icontains=query)
     )
     return _prefix_first(matches, "title", query)

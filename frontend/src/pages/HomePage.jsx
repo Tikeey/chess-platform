@@ -46,7 +46,9 @@ function NextAssignments() {
     api("/assignments/").then(setItems).catch(setError);
   }, []);
 
-  const current = items?.filter((a) => (a.my_progress ? !a.my_progress.done : !a.overdue)) ?? [];
+  const todo = items?.filter((a) => (a.my_progress ? !a.my_progress.done : !a.overdue)) ?? [];
+  // What can still be done on time first; then the overdue ones, the most recent first.
+  const current = [...todo.filter((a) => !a.overdue), ...todo.filter((a) => a.overdue).reverse()];
   return (
     <div className="card">
       <h2>{t("home.assignments")}</h2>
@@ -81,7 +83,7 @@ function UserHome({ user }) {
           {t("profile.level")}: <strong>{t(`levels.${user.level ?? "unknown"}`)}</strong>
         </p>
         <FormErrors messages={next.errors} />
-        {next.none && <p className="muted">{t("puzzles.allTried")}</p>}
+        {next.message && <p className="muted">{t(next.message)}</p>}
         <div className="actions">
           <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
             {t("puzzles.next")}

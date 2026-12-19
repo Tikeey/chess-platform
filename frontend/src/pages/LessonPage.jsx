@@ -19,6 +19,14 @@ export default function LessonPage() {
     api(`/lessons/${id}/`).then(setLesson).catch(setError);
   }, [id]);
 
+  async function markRead() {
+    try {
+      setLesson(await api(`/lessons/${id}/read/`, { method: "POST" }));
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   async function remove() {
     if (!window.confirm(t("lessons.deleteConfirm", { title: lesson.title }))) return;
     try {
@@ -81,6 +89,19 @@ export default function LessonPage() {
               </li>
             ))}
           </ol>
+        </div>
+      )}
+
+      {/* Without puzzles there is nothing to check, so the student marks the lesson. */}
+      {lesson.tasks.length === 0 && !lesson.can_manage && (
+        <div className="actions">
+          {lesson.done ? (
+            <span className="badge result-solved">{t("lessons.done")}</span>
+          ) : (
+            <button type="button" className="button" onClick={markRead}>
+              {t("lessons.markRead")}
+            </button>
+          )}
         </div>
       )}
 

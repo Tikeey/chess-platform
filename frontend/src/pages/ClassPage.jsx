@@ -6,7 +6,9 @@ import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { AssignmentList } from "../components/AssignmentParts.jsx";
 import ClassLeaderboard from "../components/ClassLeaderboard.jsx";
+import { LockIcon } from "../components/ClassCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import JoinPanel from "../components/JoinPanel.jsx";
 import { formatDateTime } from "../utils/format.js";
 
 function InviteBox({ classroom, onChange, onError }) {
@@ -64,18 +66,18 @@ function LessonList({ classroom, lessons }) {
     if (!groups.length || groups[groups.length - 1].key !== key) groups.push({ key, lessons: [] });
     groups[groups.length - 1].lessons.push(lesson);
   }
-  // Progress is the student's; the teacher of the class does not need it.
-  const withPuzzles = classroom.can_manage ? [] : lessons.filter((lesson) => lesson.done !== null);
-  const done = withPuzzles.filter((lesson) => lesson.done).length;
+  const done = lessons.filter((lesson) => lesson.done).length;
+  const progress = t("lessons.progress", { done, total: lessons.length });
 
   return (
     <>
-      {withPuzzles.length > 0 && (
-        <div className="progress" aria-label={t("lessons.progress", { done, total: withPuzzles.length })}>
+      {/* Progress is the student's; the teacher of the class does not need it. */}
+      {!classroom.can_manage && (
+        <div className="progress" aria-label={progress}>
           <div className="progress-bar">
-            <span style={{ width: `${(100 * done) / withPuzzles.length}%` }} />
+            <span style={{ width: `${(100 * done) / lessons.length}%` }} />
           </div>
-          <span className="muted small">{t("lessons.progress", { done, total: withPuzzles.length })}</span>
+          <span className="muted small">{progress}</span>
         </div>
       )}
       {groups.map((group) => (
@@ -88,7 +90,7 @@ function LessonList({ classroom, lessons }) {
                 <span className="muted small">
                   {t("lessons.puzzlesCount", { count: lesson.tasks_count })}
                 </span>
-                {lesson.done && <span className="badge result-solved">{t("lessons.done")}</span>}
+                {lesson.done && !classroom.can_manage && <span className="badge result-solved">{t("lessons.done")}</span>}
               </li>
             ))}
           </ol>
@@ -100,7 +102,9 @@ function LessonList({ classroom, lessons }) {
 
 function Members({ classroom, onChanged }) {
   const { t, i18n } = useTranslation();
-  const [filter, setFilter] = useState("pending");
+  const isPrivate = classroom.type === "private";
+  // A public course has no requests: everybody joins at once.
+  const [filter, setFilter] = useState(isPrivate && classroom.pending_count > 0 ? "pending" : "approved");
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -134,20 +138,25 @@ function Members({ classroom, onChanged }) {
 
   return (
     <>
-      <div className="tabs" role="tablist">
-        {["pending", "approved", "rejected"].map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={filter === value}
-            className={filter === value ? "active" : ""}
-            onClick={() => setFilter(value)}
-          >
-            {t(`classes.memberStatus.${value}`)}
-          </button>
-        ))}
-      </div>
+      {isPrivate && (
+        <div className="tabs" role="tablist">
+          {["pending", "approved", "rejected"].map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={filter === value}
+              className={filter === value ? "active" : ""}
+              onClick={() => setFilter(value)}
+            >
+              {t(`classes.memberStatus.${value}`)}
+              {value === "pending" && classroom.pending_count > 0 && (
+                <span className="tab-count">{classroom.pending_count}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
       <FormErrors messages={error ? describeError(error, t).form : []} />
       {items === null && !error && <p className="muted">{t("common.loading")}</p>}
       {items?.length === 0 && <p className="muted">{t("classes.noMembers")}</p>}
@@ -157,19 +166,24 @@ function Members({ classroom, onChanged }) {
             <thead>
               <tr>
                 <th>{t("auth.username")}</th>
-                <th>{t("classes.requested")}</th>
-                <th>{t("admin.actions")}</th>
+                <th>{t("profile.rating")}</th>
+                <th>{t("profile.level")}</th>
+                <th>{t(isPrivate ? "classes.requested" : "classes.joined")}</th>
+                {isPrivate && <th>{t("admin.actions")}</th>}
               </tr>
             </thead>
             <tbody>
               {items.map((membership) => (
                 <tr key={membership.id}>
                   <td>{membership.user.username}</td>
+                  <td>{membership.user.rating}</td>
+                  <td>{t(`levels.${membership.user.level ?? "unknown"}`)}</td>
                   <td className="nowrap">{formatDateTime(membership.created_at, i18n.language)}</td>
-                  <td>
-                    <div className="row-actions">
-                      {membership.status === "pending" && (
-                        <>
+                  {isPrivate && (
+                    <td>
+                      <div className="row-actions">
+                        {/* A declined student can still be accepted, e.g. after a wrong click. */}
+                        {membership.status !== "approved" && (
                           <button
                             type="button"
                             className="button small"
@@ -178,6 +192,8 @@ function Members({ classroom, onChanged }) {
                           >
                             {t("classes.accept")}
                           </button>
+                        )}
+                        {membership.status === "pending" && (
                           <button
                             type="button"
                             className="button small danger"
@@ -186,20 +202,20 @@ function Members({ classroom, onChanged }) {
                           >
                             {t("classes.decline")}
                           </button>
-                        </>
-                      )}
-                      {membership.status === "approved" && classroom.type === "private" && (
-                        <button
-                          type="button"
-                          className="button small danger"
-                          disabled={busy === membership.id}
-                          onClick={() => act(membership, "remove")}
-                        >
-                          {t("classes.remove")}
-                        </button>
-                      )}
-                    </div>
-                  </td>
+                        )}
+                        {membership.status === "approved" && (
+                          <button
+                            type="button"
+                            className="button small danger"
+                            disabled={busy === membership.id}
+                            onClick={() => act(membership, "remove")}
+                          >
+                            {t("classes.remove")}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -222,15 +238,22 @@ export default function ClassPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setClassroom(null);
+    setLessons(null);
+    setAssignments(null);
+    setError(null);
     api(`/classes/${id}/`).then(setClassroom).catch(setError);
-    api(`/classes/${id}/lessons/`).then(setLessons).catch(setError);
   }, [id]);
 
-  // Assignments exist only in private classes; load them once the type is known.
+  // An outsider gets only the card of a private class; load what is inside when it is open.
+  // Assignments exist only in private classes.
   const isPrivate = classroom?.type === "private";
+  const canOpen = classroom?.can_open;
   useEffect(() => {
+    if (!canOpen) return;
+    api(`/classes/${id}/lessons/`).then(setLessons).catch(setError);
     if (isPrivate) api(`/classes/${id}/assignments/`).then(setAssignments).catch(setError);
-  }, [id, isPrivate]);
+  }, [id, isPrivate, canOpen]);
 
   async function run(action) {
     setBusy(true);
@@ -251,8 +274,7 @@ export default function ClassPage() {
     if (!window.confirm(t("classes.leaveConfirm"))) return;
     run(async () => {
       await api(`/classes/${id}/leave/`, { method: "POST" });
-      if (classroom.type === "private") navigate("/classes");
-      else setClassroom(await api(`/classes/${id}/`));
+      setClassroom(await api(`/classes/${id}/`)); // an ex-member of a private class sees its card
     });
   };
 
@@ -288,7 +310,10 @@ export default function ClassPage() {
         <Link to="/classes">← {t("classes.backToList")}</Link>
       </p>
       <div className="page-head">
-        <h1>{classroom.title}</h1>
+        <h1>
+          {!canOpen && <LockIcon />}
+          {classroom.title}
+        </h1>
         <div className="actions">
           {classroom.type === "public" && !member && !classroom.can_manage && (
             <button type="button" className="button" onClick={join} disabled={busy}>
@@ -318,6 +343,8 @@ export default function ClassPage() {
           classroom.level && t(`levels.${classroom.level}`),
           t("classes.by", { name: classroom.owner.username }),
           t("classes.membersCount", { count: classroom.members_count }),
+          !canOpen && t("classes.lessonsCount", { count: classroom.lessons_count }),
+          classroom.average_rating !== null && t("classes.averageRating", { rating: classroom.average_rating }),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -325,11 +352,13 @@ export default function ClassPage() {
       {classroom.description && <p className="lead">{classroom.description}</p>}
       <FormErrors messages={errors} />
 
+      {!canOpen && <JoinPanel classroom={classroom} onChange={setClassroom} />}
+
       {classroom.can_manage && classroom.type === "private" && (
         <InviteBox classroom={classroom} onChange={setClassroom} onError={setError} />
       )}
 
-      {tabs.length > 1 && (
+      {canOpen && (
         <div className="tabs" role="tablist">
           {tabs.map((value) => (
             <button
@@ -341,14 +370,16 @@ export default function ClassPage() {
               onClick={() => setTab(value)}
             >
               {t(`classes.tabs.${value}`)}
+              {value === "members" && classroom.pending_count > 0 && (
+                <span className="tab-count">{classroom.pending_count}</span>
+              )}
             </button>
           ))}
         </div>
       )}
 
-      {tab === "lessons" && (
+      {canOpen && tab === "lessons" && (
         <>
-          {tabs.length === 1 && <h2>{t("classes.tabs.lessons")}</h2>}
           {classroom.can_manage && (
             <div className="actions">
               <Link className="button small" to={`/classes/${id}/lessons/new`}>
@@ -359,7 +390,7 @@ export default function ClassPage() {
           {lessons ? <LessonList classroom={classroom} lessons={lessons} /> : <p className="muted">{t("common.loading")}</p>}
         </>
       )}
-      {tab === "assignments" && isPrivate && (
+      {canOpen && tab === "assignments" && isPrivate && (
         <>
           {classroom.can_manage && (
             <div className="actions">
@@ -373,7 +404,7 @@ export default function ClassPage() {
           {assignments?.length > 0 && <AssignmentList assignments={assignments} />}
         </>
       )}
-      {tab === "leaderboard" && <ClassLeaderboard classId={id} />}
+      {canOpen && tab === "leaderboard" && <ClassLeaderboard classId={id} />}
       {tab === "members" && classroom.can_manage && (
         <Members classroom={classroom} onChanged={() => api(`/classes/${id}/`).then(setClassroom)} />
       )}

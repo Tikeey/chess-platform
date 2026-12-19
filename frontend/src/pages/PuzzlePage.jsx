@@ -8,6 +8,7 @@ import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import Solution from "../components/Solution.jsx";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
 const REPLY_DELAY_MS = 450;
@@ -28,7 +29,7 @@ export default function PuzzlePage() {
   const onboarding = searchParams.has("onboarding"); // a placement test puzzle (6.1)
   const { t } = useTranslation();
   const { updateProgress } = useAuth();
-  const next = useNextPuzzle();
+  const next = useNextPuzzle({ lesson: lessonId, assignment: assignmentId, after: id });
 
   const [task, setTask] = useState(null);
   const [attempt, setAttempt] = useState(null); // null until the first move
@@ -36,6 +37,7 @@ export default function PuzzlePage() {
   const [fen, setFen] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [feedback, setFeedback] = useState(null); // "correct" | "wrong" | null
+  const [steps, setSteps] = useState(null); // the solution, when it is shown
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null); // kept raw, translated on render
   const timer = useRef(null);
@@ -67,7 +69,22 @@ export default function PuzzlePage() {
     };
   }, [loadTask]);
 
+  async function showSolution() {
+    setError(null);
+    try {
+      setSteps((await api(`/puzzles/${id}/solution/`)).steps);
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  const showPosition = useCallback((position, move) => {
+    setFen(position);
+    setLastMove(move);
+  }, []);
+
   function retry() {
+    setSteps(null);
     setError(null);
     setFeedback(null);
     setLastMove(null);
@@ -130,6 +147,9 @@ export default function PuzzlePage() {
 
   const status = attempt?.status ?? "in_progress";
   const finished = status !== "in_progress";
+  // After a finished attempt, also when the puzzle is opened again later; not in the middle
+  // of a new try.
+  const canSeeSolution = task.solution === "available" && (finished || !attempt);
   const rated = attempt ? attempt.is_rated : isRated;
   const unratedLabel = task.source === "teacher" ? t("puzzles.unratedTeacher") : t("puzzles.unrated");
   const color = t(`puzzles.color.${task.player_color}`);
@@ -140,7 +160,7 @@ export default function PuzzlePage() {
         <ChessBoard
           fen={fen}
           orientation={task.player_color}
-          onMove={finished ? undefined : handleMove}
+          onMove={finished || steps ? undefined : handleMove}
           disabled={busy}
           lastMove={lastMove}
         />
@@ -165,20 +185,22 @@ export default function PuzzlePage() {
         </p>
 
         <div className={`puzzle-status ${status} ${feedback ?? ""}`} aria-live="polite">
-          {status === "in_progress" && (
+          {status === "in_progress" && !steps && (
             <>
               <strong>{feedback === "correct" ? t("puzzles.correct") : t("puzzles.yourTurn", { color })}</strong>
               <p>{feedback === "correct" ? t("puzzles.keepGoing") : t("puzzles.findBest")}</p>
             </>
           )}
-          {status === "solved" && <strong>{t("puzzles.solved")}</strong>}
-          {status === "failed" && (
+          {steps && <Solution startFen={task.position_fen} steps={steps} onShow={showPosition} />}
+          {status === "solved" && !steps && <strong>{t("puzzles.solved")}</strong>}
+          {status === "failed" && !steps && (
             <>
               <strong>{t("puzzles.failed")}</strong>
               <p>{t("puzzles.failedText")}</p>
+              {task.solution === "in_assignment" && <p>{t("puzzles.solutionLater")}</p>}
             </>
           )}
-          {finished && attempt.rating_delta !== null && (
+          {finished && !steps && attempt.rating_delta !== null && (
             <p>
               {t("puzzles.ratingChange")}:{" "}
               <span className={attempt.rating_delta >= 0 ? "delta-up" : "delta-down"}>
@@ -187,13 +209,13 @@ export default function PuzzlePage() {
               </span>
             </p>
           )}
-          {finished && attempt.rating_delta === null && (
+          {finished && !steps && attempt.rating_delta === null && (
             <p>{onboarding ? t("onboarding.countsForStart") : t("puzzles.retryNotRated")}</p>
           )}
         </div>
 
         <FormErrors messages={[...errors, ...next.errors]} />
-        {next.none && <p className="muted">{t("puzzles.allTried")}</p>}
+        {next.message && <p className="muted">{t(next.message)}</p>}
 
         {finished && onboarding && (
           <div className="actions">
@@ -202,14 +224,23 @@ export default function PuzzlePage() {
             </Link>
           </div>
         )}
-        {finished && !onboarding && (
+        {!onboarding && (finished || steps || canSeeSolution) && (
           <div className="actions">
-            <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
-              {t("puzzles.next")}
-            </button>
-            <button type="button" className="button ghost" onClick={retry}>
-              {t("puzzles.retry")}
-            </button>
+            {(finished || steps) && (
+              <>
+                <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
+                  {t("puzzles.next")}
+                </button>
+                <button type="button" className="button ghost" onClick={retry}>
+                  {t("puzzles.retry")}
+                </button>
+              </>
+            )}
+            {canSeeSolution && !steps && (
+              <button type="button" className="button ghost" onClick={showSolution}>
+                {t("puzzles.showSolution")}
+              </button>
+            )}
           </div>
         )}
 

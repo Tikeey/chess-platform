@@ -60,6 +60,8 @@ Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
+**Review branch:** `feature/placement-integrity` from `f543cc1`. Placement puzzles protected, first rated start closes placement with a warning, test titles hidden until completion of the attempt. Next: review the PR, rehearse retries, languages and offline startup (see `PROJECT_REVIEW.md`). No new roadmap stage approved.
+
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
 - 2 Onboarding: questionnaire + 3 test puzzles → initial rating, level, recommended courses: done
@@ -328,7 +330,7 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 - Layout: a side menu with Overview (counts), Users, Classes, Lessons, Puzzles, Teacher requests. Every list has a search box, filters and pages of 20; filters live in the URL.
 - **Users:** create (any role, password required), edit username, email, role, language, active flag, reset password; delete. The rating is never edited by hand (ledger, 6.4). Rules: an admin cannot change their own role, deactivate or delete themself (`admin_self_change`); a user who owns classes cannot be deleted or made a student (`user_owns_classes`, delete the classes first). Making someone a teacher or admin approves their pending teacher request; the admin role also sets `is_staff`/`is_superuser` for the Django admin fallback. Deactivated users cannot log in.
 - **Classes and lessons:** admin-wide lists (private classes included, with join codes and pending requests). Create, edit and delete reuse the normal class and lesson pages and endpoints, which already allow admins.
-- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while nobody but the author has tried the puzzle (`puzzle_has_attempts`); delete only a puzzle without such attempts, lessons or assignments (`puzzle_in_use`). Create reuses the teacher form.
+- **Puzzles:** the admin list shows solutions; edit title, rating, themes, and the position and solution only while nobody but the author has tried the puzzle (`puzzle_has_attempts`); delete only a puzzle without such attempts, lessons, assignments or placement tests (`puzzle_in_use`). Create reuses the teacher form.
 
 ---
 
@@ -536,6 +538,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-19 | Placement closes when the first rated attempt is created, even if the move request is interrupted. Warn before the move. Opening the board alone keeps placement available. Elo changes only at completion. |
 | 2026-12-06 | Roles: Student, Teacher, Admin, plus Guest with limited access |
 | 2026-12-06 | Private classes: join by code, link or QR, teacher accepts or rejects; public classes: leveled tutorial-style courses |
 | 2026-12-06 | Free: public courses; paid: private classes with teachers; payment is a stub |

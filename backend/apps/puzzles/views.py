@@ -31,7 +31,7 @@ def task_detail(user, task):
         user=user, task=task, status=Attempt.Status.IN_PROGRESS
     ).select_related("task").first()
     # Imported here: the onboarding app depends on puzzles.
-    from apps.onboarding.services import open_test_task
+    from apps.onboarding.services import can_start, open_test_task
 
     solution = services.solution_state(user, task)
     data = TaskDetailSerializer(task, context={"results": results}).data
@@ -44,6 +44,7 @@ def task_detail(user, task):
         if open_attempt
         else services.counts_for_rating(user, task) and open_test_task(user, task) is None,
         "solution": solution,
+        "placement_available": can_start(user),
     }
 
 
@@ -212,7 +213,7 @@ class StartAttemptView(APIView):
             request.user, task, request.data.get("lesson"), request.data.get("assignment")
         )
         attempt = services.start_attempt(request.user, task, classroom)
-        return Response(AttemptSerializer(attempt).data)
+        return Response({**AttemptSerializer(attempt).data, "onboarding": attempt.user.onboarding})
 
 
 class AttemptMoveView(APIView):

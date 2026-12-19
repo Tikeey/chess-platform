@@ -236,7 +236,7 @@
     "admin_self_change": "You cannot change your own role, deactivate or delete yourself. Ask another admin.",
     "user_owns_classes": "This user owns classes. Delete their classes first.",
     "puzzle_has_attempts": "Students have already tried this puzzle, so its position and solution cannot change.",
-    "puzzle_in_use": "This puzzle is used in attempts, lessons or assignments and cannot be deleted.",
+    "puzzle_in_use": "This puzzle is used in a placement test, attempt, lesson or assignment and cannot be deleted.",
     "premium_required": "Private classes are part of Premium. Get Premium to ask to join.",
     "plan_unchanged": "You already have this plan.",
     "join_retry_later": "The teacher declined your request. You can ask again a day later.",
@@ -558,7 +558,7 @@
   },
   "leaderboard": {
     "title": "Class leaderboard",
-    "intro": "Classes are compared by the average rating of their active members: students with a known level who solved at least one rated puzzle in the last {{days}} days. That way a big class does not win just because it is big.",
+    "intro": "Classes are compared by the average rating of their active members: students with a known level who finished at least one rated attempt in the last {{days}} days. That way a big class does not win just because it is big.",
     "classIntro": "Members ranked by their rating. Active: at least one rated puzzle in the last {{days}} days. Members without a known level have no place yet.",
     "classPoints": "Points in this class ({{days}} days)",
     "status": "Status",
@@ -575,6 +575,7 @@
     "noLevel": "level not determined"
   },
   "onboarding": {
+    "ratedWarning": "Your first move starts a rated attempt and closes the placement test, even if you leave the puzzle unfinished.",
     "title": "Placement test",
     "intro": "Two quick questions and three puzzles. They set your starting rating and level, so you get puzzles and courses that fit you.",
     "experienceQuestion": "How well do you play?",

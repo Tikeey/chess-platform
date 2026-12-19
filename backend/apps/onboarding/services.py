@@ -34,9 +34,9 @@ GOAL_KEYWORDS = {Goal.TACTICS: "tactic", Goal.ENDGAME: "endgame", Goal.BASICS: "
 
 def can_start(user):
     return (
-        user.onboarding != OnboardingStatus.DONE
+        user.onboarding in (OnboardingStatus.PENDING, OnboardingStatus.SKIPPED)
         and not OnboardingTest.objects.filter(user=user).exists()
-        and not RatingEvent.objects.filter(user=user, reason=RatingEvent.Reason.PUZZLE).exists()
+        and not Attempt.objects.filter(user=user, is_rated=True).exists()
     )
 
 
@@ -64,7 +64,7 @@ def _pick_tasks(user):
 
 @transaction.atomic
 def start(user, experience, goal):
-    User.objects.select_for_update().filter(pk=user.pk).first()
+    user = User.objects.select_for_update().get(pk=user.pk)
     existing = OnboardingTest.objects.filter(user=user).first()
     if existing and existing.status == OnboardingTest.Status.IN_PROGRESS:
         return existing
@@ -76,13 +76,22 @@ def start(user, experience, goal):
     return test
 
 
+@transaction.atomic
 def skip(user):
+    user = User.objects.select_for_update().get(pk=user.pk)
     if user.onboarding != OnboardingStatus.PENDING:
         raise Conflict(code="onboarding_unavailable")
     if OnboardingTest.objects.filter(user=user).exists():
         raise Conflict(code="onboarding_in_progress")
     user.onboarding = OnboardingStatus.SKIPPED
     user.save(update_fields=["onboarding"])
+
+
+def rated_attempt_started(user):
+    """The caller holds the user lock. Elo still waits for a finished attempt."""
+    if user.onboarding in (OnboardingStatus.PENDING, OnboardingStatus.SKIPPED):
+        user.onboarding = OnboardingStatus.CALIBRATING
+        user.save(update_fields=["onboarding"])
 
 
 def open_test_task(user, task):

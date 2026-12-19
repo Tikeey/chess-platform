@@ -4,6 +4,7 @@ import random
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Count, F, Func, Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -28,14 +29,18 @@ def start_attempt(user, task, classroom=None, unrated=False):
     `unrated` is for onboarding test puzzles, which never go through Elo (6.1).
     """
     # Serialize concurrent starts by the same user.
-    get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+    user = get_user_model().objects.select_for_update().get(pk=user.pk)
     open_attempt = Attempt.objects.filter(
         user=user, task=task, status=Attempt.Status.IN_PROGRESS
     ).first()
     is_rated = open_attempt.is_rated if open_attempt else not unrated and counts_for_rating(user, task)
     if is_rated:
         _check_no_running_test(user)
+        from apps.onboarding.services import rated_attempt_started
+
+        rated_attempt_started(user)
     if open_attempt:
+        open_attempt.user = user
         return open_attempt
     return Attempt.objects.create(user=user, task=task, is_rated=is_rated, classroom=classroom)
 
@@ -250,7 +255,11 @@ def managed_tasks():
     """Puzzles with usage counts, for the people who edit them."""
     return Task.objects.select_related("created_by").annotate(
         attempts_count=Count("attempts", filter=OTHERS, distinct=True),
-        used_count=Count("lesson_tasks", distinct=True) + Count("assignment_tasks", distinct=True),
+        used_count=(
+            Count("lesson_tasks", distinct=True)
+            + Count("assignment_tasks", distinct=True)
+            + Count("placement_tasks", distinct=True)
+        ),
     )
 
 
@@ -289,4 +298,8 @@ def delete_task(task):
     if _others_attempts(task).exists() or task.lesson_tasks.exists() or task.assignment_tasks.exists():
         # Attempts carry rating history; lessons and assignments would lose a puzzle.
         raise Conflict(code="puzzle_in_use")
-    task.delete()
+    try:
+        task.delete()
+    except ProtectedError:
+        # A placement test needs every selected puzzle, even before the first move.
+        raise Conflict(code="puzzle_in_use") from None

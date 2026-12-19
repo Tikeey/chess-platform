@@ -107,6 +107,7 @@ export default function PuzzlePage() {
           body: { lesson: lessonId, assignment: assignmentId },
         });
         setAttempt(current);
+        if (current.onboarding) updateProgress({ onboarding: current.onboarding });
       }
       const data = await api(`/attempts/${current.id}/moves/`, {
         method: "POST",
@@ -157,6 +158,11 @@ export default function PuzzlePage() {
   return (
     <section className="puzzle">
       <div className="puzzle-board">
+        {!attempt && rated && task.placement_available && (
+          <p role="note">
+            {t("onboarding.ratedWarning")} <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
+          </p>
+        )}
         <ChessBoard
           fen={fen}
           orientation={task.player_color}

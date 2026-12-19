@@ -48,6 +48,21 @@ class OnboardingTestCase(TestCase):
 
 
 class FlowTests(OnboardingTestCase):
+    def test_selected_puzzles_survive_admin_deletion_until_the_last_move(self):
+        tasks = self.start().json()["test"]["tasks"]
+        admin = APIClient()
+        admin.force_authenticate(User.objects.create_user(username="reviewer", role="admin"))
+        usage = admin.get("/api/admin/puzzles/").json()["results"]
+        self.assertEqual(sum(row["used_count"] for row in usage), 3)
+        for task in tasks:
+            self.assertTrue(task["title"].startswith("Puzzle #"))
+            response = admin.delete(f"/api/admin/puzzles/{task['id']}/")
+            self.assertEqual((response.status_code, response.json()["code"]), (409, "puzzle_in_use"))
+            self.assertEqual(self.get()["test"]["status"], "in_progress")
+            self.play(task["id"], correct=True)
+        self.assertEqual(self.get()["test"]["initial_rating"], 1500)
+        self.assertEqual(RatingEvent.objects.filter(user=self.user).count(), 1)
+
     def test_new_user_is_pending_and_gets_three_puzzles_from_the_bands(self):
         state = self.get()
         self.assertEqual((state["status"], state["can_start"], state["test"]), ("pending", True, None))
@@ -119,14 +134,34 @@ class SkipTests(OnboardingTestCase):
         self.assertFalse(self.get()["can_start"])
         self.assertEqual(self.start().status_code, 409)
 
+    def test_first_rated_start_closes_placement_even_if_move_is_interrupted(self):
+        outside = Task.objects.get(difficulty=600)
+        url = f"/api/puzzles/{outside.id}/"
+        self.assertTrue(self.client.get(url).json()["placement_available"])
+        opened = self.client.post(url + "attempts/").json()
+        self.assertEqual(opened["onboarding"], "calibrating")
+        self.assertFalse(self.get()["can_start"])
+        self.assertFalse(self.client.get(url).json()["placement_available"])
+        self.assertEqual(self.start().status_code, 409)
+        self.assertEqual(self.client.post(url + "attempts/").json()["id"], opened["id"])
+        self.assertFalse(RatingEvent.objects.filter(user=self.user).exists())
+
+    def test_unrated_start_keeps_placement_available(self):
+        task = Task.objects.create(title="Practice", source="teacher", difficulty=900,
+                                   position_fen=FEN, solution_moves="a1a8")
+        self.client.post(f"/api/puzzles/{task.pk}/attempts/")
+        self.assertTrue(self.get()["can_start"])
+        self.assertEqual(self.start().status_code, 200)
+
     def test_rated_puzzles_wait_until_the_test_is_finished(self):
         outside = Task.objects.get(difficulty=600)
-        opened = self.client.post(f"/api/puzzles/{outside.id}/attempts/").json()  # before the test
         tasks = self.start().json()["test"]["tasks"]
+        # A legacy open attempt from before the placement cutoff changed.
+        opened = Attempt.objects.create(user=self.user, task=outside, is_rated=True)
         other = Task.objects.get(difficulty=2100)
         blocked = [
             self.client.post(f"/api/puzzles/{other.id}/attempts/"),
-            self.client.post(f"/api/attempts/{opened['id']}/moves/", {"uci": "a1a8"}, format="json"),
+            self.client.post(f"/api/attempts/{opened.id}/moves/", {"uci": "a1a8"}, format="json"),
         ]
         for response in blocked:
             self.assertEqual((response.status_code, response.json()), (409, {"code": "onboarding_in_progress"}))

@@ -3,6 +3,7 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 from apps.rating.levels import level_for
 
@@ -28,6 +29,8 @@ class AccessTier(models.TextChoices):
 class OnboardingStatus(models.TextChoices):
     PENDING = "pending", "Not taken yet"
     SKIPPED = "skipped", "Skipped (can be taken later)"
+    # Started rated puzzles without the test: too late for it, too early for a level.
+    CALIBRATING = "calibrating", "Level not determined yet"
     DONE = "done", "Done"
 
 
@@ -63,9 +66,17 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(Lower("username"), name="unique_username_ci"),
+            models.UniqueConstraint(Lower("email"), name="unique_email_ci"),
+        ]
+
     @property
     def level(self):
-        return level_for(self.rating)
+        """None until the placement test or enough rated puzzles: everyone starts at 1500,
+        which says nothing about a new user (6.1)."""
+        return level_for(self.rating) if self.onboarding == OnboardingStatus.DONE else None
 
     @property
     def is_premium(self):

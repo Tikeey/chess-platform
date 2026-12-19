@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
@@ -45,9 +44,11 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         identifier = serializer.validated_data["login"].strip()
 
-        account = User.objects.filter(
-            Q(username__iexact=identifier) | Q(email__iexact=identifier)
-        ).first()
+        # The email first: an old account may still have somebody's email as its username.
+        account = (
+            User.objects.filter(email__iexact=identifier).first()
+            or User.objects.filter(username__iexact=identifier).first()
+        )
         user = None
         if account is not None:
             user = authenticate(

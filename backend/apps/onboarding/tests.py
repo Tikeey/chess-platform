@@ -1,9 +1,11 @@
+from django.conf import settings
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OnboardingStatus, User
 from apps.classes.models import Classroom
 from apps.puzzles.models import Attempt, Task
+from apps.rating.levels import level_for
 from apps.rating.models import RatingEvent
 
 from .models import OnboardingTest
@@ -117,6 +119,33 @@ class SkipTests(OnboardingTestCase):
         self.assertFalse(self.get()["can_start"])
         self.assertEqual(self.start().status_code, 409)
 
+    def test_rated_puzzles_wait_until_the_test_is_finished(self):
+        outside = Task.objects.get(difficulty=600)
+        opened = self.client.post(f"/api/puzzles/{outside.id}/attempts/").json()  # before the test
+        tasks = self.start().json()["test"]["tasks"]
+        other = Task.objects.get(difficulty=2100)
+        blocked = [
+            self.client.post(f"/api/puzzles/{other.id}/attempts/"),
+            self.client.post(f"/api/attempts/{opened['id']}/moves/", {"uci": "a1a8"}, format="json"),
+        ]
+        for response in blocked:
+            self.assertEqual((response.status_code, response.json()), (409, {"code": "onboarding_in_progress"}))
+        for task in tasks:
+            self.play(task["id"], correct=True)
+        self.assertEqual(self.get()["test"]["initial_rating"], 1500)
+        self.assertTrue(self.play(outside.id, correct=True)["attempt"]["is_rated"])
+
+    def test_level_is_unknown_without_the_test(self):
+        self.client.post("/api/onboarding/skip/")
+        self.assertIsNone(self.client.get("/api/auth/me/").json()["user"]["level"])
+        data = self.play(Task.objects.get(difficulty=600).id, correct=True)
+        self.assertEqual((data["onboarding"], data["level"]), ("calibrating", None))
+        self.assertFalse(self.get()["can_start"])
+        for n in range(settings.LEVEL_MIN_RATED - 1):
+            task = make_task(100 + n, 1500)
+            data = self.play(task.id, correct=False)
+        self.assertEqual((data["onboarding"], data["level"]), ("done", level_for(data["rating"])))
+
     def test_cannot_skip_a_running_test(self):
         self.start()
         response = self.client.post("/api/onboarding/skip/")
@@ -141,3 +170,10 @@ class RecommendationTests(OnboardingTestCase):
             self.play(task["id"], correct=False)  # 900: beginner; goal: tactics
         titles = [course["title"] for course in self.get()["recommended"]]
         self.assertEqual(titles, ["Tactics for beginners", "Endgame basics", "Advanced play"])
+
+    def test_beginner_courses_while_the_level_is_unknown(self):
+        admin = User.objects.create_user("admin", "a@example.com", "pw-12345678", role="admin")
+        Classroom.objects.create(title="A advanced", type="public", level="advanced", owner=admin)
+        Classroom.objects.create(title="B first steps", type="public", level="beginner", owner=admin)
+        titles = [course["title"] for course in self.get()["recommended"]]
+        self.assertEqual(titles, ["B first steps", "A advanced"])

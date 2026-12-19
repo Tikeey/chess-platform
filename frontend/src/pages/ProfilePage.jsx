@@ -109,8 +109,9 @@ export default function ProfilePage() {
           <dd>{user.rating}</dd>
           <dt>{t("profile.level")}</dt>
           <dd>
-            {t(`levels.${user.level}`)}
-            {user.onboarding !== "done" && (
+            {t(`levels.${user.level ?? "unknown"}`)}
+            {user.onboarding === "calibrating" && <p className="hint">{t("profile.calibrating")}</p>}
+            {["pending", "skipped"].includes(user.onboarding) && (
               <>
                 {" · "}
                 <Link to="/onboarding">{t("onboarding.takeTest")}</Link>

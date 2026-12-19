@@ -63,17 +63,17 @@ export function AuthProvider({ children }) {
     [user],
   );
 
-  // The server returns the new rating after a rated puzzle; keep the top bar in sync.
-  const setRating = useCallback((rating) => {
-    setUser((current) => (current ? { ...current, rating } : current));
+  // Every move returns the current rating, level and onboarding status; keep them in sync.
+  const updateProgress = useCallback((progress) => {
+    setUser((current) => (current ? { ...current, ...progress } : current));
   }, []);
 
   // A page that got a fresh user object from the API (e.g. after onboarding).
   const updateUser = useCallback((next) => setUser(next), []);
 
   const value = useMemo(
-    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, setRating, updateUser }),
-    [user, login, register, logout, setLanguage, setRating, updateUser],
+    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, updateProgress, updateUser }),
+    [user, login, register, logout, setLanguage, updateProgress, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

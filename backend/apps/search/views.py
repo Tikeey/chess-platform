@@ -3,8 +3,7 @@ from rest_framework.views import APIView
 
 from apps.classes.models import Classroom, Membership
 from apps.classes.serializers import ClassroomSerializer, with_counts
-from apps.puzzles.serializers import TaskSummarySerializer
-from apps.puzzles.views import results_for
+from apps.puzzles.serializers import task_summaries
 
 from . import services
 
@@ -23,8 +22,8 @@ def serialize_classes(request, items):
 
 
 def serialize_puzzles(request, items):
-    context = {"results": results_for(request.user, [task.id for task in items])}
-    return TaskSummarySerializer(items, many=True, context=context).data
+    # Real titles: somebody who searches for "fork" already knows the theme.
+    return task_summaries(request.user, items, show_titles=True)
 
 
 def serialize_teachers(request, items):

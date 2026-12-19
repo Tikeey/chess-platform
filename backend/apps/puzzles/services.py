@@ -22,8 +22,8 @@ def start_attempt(user, task, classroom=None, unrated=False):
     """Resume the open attempt at this task, or start a new one.
 
     Resuming (instead of restarting) means reloading the page cannot undo a mistake
-    or reset a rated attempt. Only the user's first attempt at a task is rated,
-    and never an attempt at a puzzle the user created (they know the answer).
+    or reset a rated attempt. The client calls this with the first move, not when a
+    puzzle is opened: looking at a puzzle is not an attempt.
     `classroom` tags a new attempt with the class it was opened from (6.4).
     `unrated` is for onboarding test puzzles, which never go through Elo (6.1).
     """
@@ -32,14 +32,29 @@ def start_attempt(user, task, classroom=None, unrated=False):
     open_attempt = Attempt.objects.filter(
         user=user, task=task, status=Attempt.Status.IN_PROGRESS
     ).first()
+    is_rated = open_attempt.is_rated if open_attempt else not unrated and counts_for_rating(user, task)
+    if is_rated:
+        _check_no_running_test(user)
     if open_attempt:
         return open_attempt
-    is_rated = (
-        not unrated
-        and task.created_by_id != user.pk
+    return Attempt.objects.create(user=user, task=task, is_rated=is_rated, classroom=classroom)
+
+
+def counts_for_rating(user, task):
+    """Only the first attempt at a Lichess puzzle is rated. A teacher sets the difficulty
+    of their own puzzle by hand, so it would be an easy way to give out rating points."""
+    return (
+        task.source == Task.Source.LICHESS
         and not Attempt.objects.filter(user=user, task=task).exists()
     )
-    return Attempt.objects.create(user=user, task=task, is_rated=is_rated, classroom=classroom)
+
+
+def _check_no_running_test(user):
+    # The placement test sets the starting rating (6.1): nothing rated until it is finished.
+    from apps.onboarding.services import test_is_running
+
+    if test_is_running(user):
+        raise Conflict(code="onboarding_in_progress")
 
 
 def _finish(attempt, solved):
@@ -82,6 +97,8 @@ def play_move(user, attempt_id, uci):
         raise NotFound()
     if attempt.status != Attempt.Status.IN_PROGRESS:
         raise Conflict(code="attempt_finished")
+    if attempt.is_rated:
+        _check_no_running_test(user)
 
     solution = attempt.task.solution
     board = chess_logic.board_at(attempt.task, attempt.ply)
@@ -106,14 +123,34 @@ def play_move(user, attempt_id, uci):
     return attempt, True, reply
 
 
+RESULT_ORDER = {
+    Attempt.Status.IN_PROGRESS: 0,
+    Attempt.Status.FAILED: 1,
+    Attempt.Status.SOLVED: 2,
+}
+
+
+def results_for(user, task_ids):
+    """{task_id: the user's best result}: solved > failed > in_progress."""
+    results = {}
+    for task_id, result in Attempt.objects.filter(user=user, task_id__in=task_ids).values_list(
+        "task_id", "status"
+    ):
+        if RESULT_ORDER[result] >= RESULT_ORDER.get(results.get(task_id), -1):
+            results[task_id] = result
+    return results
+
+
 def current_fen(attempt):
     return chess_logic.board_at(attempt.task, attempt.ply).fen()
 
 
 def pick_next_task(user):
-    """A task the user has not tried yet, close to their rating (random among the closest)."""
+    """A rated (Lichess) task the user has not tried yet, close to their rating
+    (random among the closest)."""
     candidates = list(
-        Task.objects.exclude(attempts__user=user)
+        Task.objects.filter(source=Task.Source.LICHESS)
+        .exclude(attempts__user=user)
         .annotate(distance=Func(F("difficulty") - user.rating, function="ABS"))
         .order_by("distance", "id")
         .values_list("pk", flat=True)[: settings.PUZZLE_NEXT_POOL]
@@ -131,11 +168,16 @@ def create_task(user, *, title, difficulty, position_fen, solution, themes):
     except chess_logic.PuzzleError as error:
         field = "position_fen" if error.code == "invalid_fen" else "solution"
         raise ValidationError({field: [error.code]}, code=error.code) from None
+    solution_moves = " ".join(moves)
+    if Task.objects.filter(
+        created_by=user, position_fen=fen, solution_moves=solution_moves
+    ).exists():
+        raise ValidationError({"position_fen": ["puzzle_duplicate"]}, code="puzzle_duplicate")
     return Task.objects.create(
         title=title,
         difficulty=difficulty,
         position_fen=fen,
-        solution_moves=" ".join(moves),
+        solution_moves=solution_moves,
         themes=" ".join(themes),
         source=Task.Source.TEACHER,
         created_by=user,

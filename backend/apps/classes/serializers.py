@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.puzzles.models import Task
-from apps.puzzles.serializers import TaskSummarySerializer
+from apps.puzzles.serializers import task_summaries
 
 from . import services
 from .models import Classroom, Lesson, Membership
@@ -131,10 +131,7 @@ class LessonDetailSerializer(serializers.ModelSerializer):
 
     def get_tasks(self, lesson):
         tasks = [link.task for link in lesson.lesson_tasks.select_related("task")]
-        solved = services.solved_task_ids(self._user(), [task.id for task in tasks])
-        # A lesson only needs "solved or not"; the puzzle page shows the rest.
-        results = {task_id: "solved" for task_id in solved}
-        return TaskSummarySerializer(tasks, many=True, context={"results": results}).data
+        return task_summaries(self._user(), tasks)
 
     def get_can_manage(self, lesson):
         return services.can_manage(self._user(), lesson.classroom)

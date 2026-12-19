@@ -8,6 +8,7 @@ Idempotent: a student who already has puzzle rating events is skipped.
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import F, Func
 from django.utils import timezone
 
@@ -17,7 +18,7 @@ from apps.rating import elo
 from apps.rating.models import RatingEvent
 from apps.rating.services import apply_change
 
-from .models import Classroom
+from .models import Classroom, Membership
 
 TACTICS = "Tactics for beginners"
 ENDGAME = "Endgame essentials"
@@ -47,33 +48,82 @@ def _untried_task_near(user):
     )
 
 
+def _play(user, classroom, when, solved):
+    """One rated attempt in the past: the same Elo formula and ledger as a real one."""
+    task = _untried_task_near(user)
+    if task is None:
+        return
+    delta = elo.rating_delta(user.rating, task.difficulty, solved, settings.RATING_K)
+    attempt = Attempt.objects.create(
+        user=user,
+        task=task,
+        is_rated=True,
+        classroom=classroom,
+        status=Attempt.Status.SOLVED if solved else Attempt.Status.FAILED,
+        ply=1,
+        rating_delta=delta,
+        finished_at=when,
+    )
+    event = apply_change(
+        user.id, delta, RatingEvent.Reason.PUZZLE, attempt=attempt,
+        classroom_id=classroom and classroom.id,
+    )
+    Attempt.objects.filter(pk=attempt.pk).update(created_at=when - timedelta(minutes=2))
+    RatingEvent.objects.filter(pk=event.pk).update(created_at=when)
+    user.refresh_from_db()
+
+
+def _demo_classes():
+    titles = [TACTICS, ENDGAME, CLUB_A, CLUB_B]
+    return {c.title: c for c in Classroom.objects.filter(title__in=titles)}
+
+
 def seed_rating_history(stdout):
-    classes = {c.title: c for c in Classroom.objects.filter(title__in=[TACTICS, ENDGAME, CLUB_A, CLUB_B])}
+    classes = _demo_classes()
     now = timezone.now()
     for username, history in HISTORY.items():
         user = User.objects.get(username=username)
         if RatingEvent.objects.filter(user=user, reason=RatingEvent.Reason.PUZZLE).exists():
             continue
         for title, days_ago, solved in history:
-            task = _untried_task_near(user)
-            when = now - timedelta(days=days_ago, hours=2)
-            classroom = classes.get(title)
-            delta = elo.rating_delta(user.rating, task.difficulty, solved, settings.RATING_K)
-            attempt = Attempt.objects.create(
-                user=user,
-                task=task,
-                is_rated=True,
-                classroom=classroom,
-                status=Attempt.Status.SOLVED if solved else Attempt.Status.FAILED,
-                ply=1,
-                rating_delta=delta,
-                finished_at=when,
-            )
-            event = apply_change(
-                user.id, delta, RatingEvent.Reason.PUZZLE, attempt=attempt,
-                classroom_id=classroom and classroom.id,
-            )
-            Attempt.objects.filter(pk=attempt.pk).update(created_at=when - timedelta(minutes=2))
-            RatingEvent.objects.filter(pk=event.pk).update(created_at=when)
-            user.refresh_from_db()
+            _play(user, classes.get(title), now - timedelta(days=days_ago, hours=2), solved)
         stdout.write(f"rating history: {username} -> {user.rating}")
+
+
+# username -> new attempts for refresh_demo_activity. nurlan stays the inactive example.
+RECENT = {
+    "aigerim": [(CLUB_A, 3, True), (None, 1, True)],
+    "dmitry": [(CLUB_A, 3, True), (TACTICS, 1, False)],
+    "sofia": [(ENDGAME, 2, True), (TACTICS, 1, True)],
+    "arman": [(CLUB_B, 3, False), (CLUB_B, 1, True)],
+    "lena": [(CLUB_B, 2, True), (CLUB_B, 1, False)],
+}
+
+
+@transaction.atomic
+def refresh_activity(stdout):
+    """Add a few recent attempts for demo students (@demo.local) without one in the last
+    week, so they count as active again. Only adds rows; real accounts are never touched."""
+    classes = _demo_classes()
+    now = timezone.now()
+    for username, history in RECENT.items():
+        user = User.objects.filter(username=username, email=f"{username}@demo.local").first()
+        if user is None:
+            continue
+        recent = RatingEvent.objects.filter(
+            user=user, reason=RatingEvent.Reason.PUZZLE, created_at__gte=now - timedelta(days=7)
+        )
+        if recent.exists():
+            stdout.write(f"already active: {username}")
+            continue
+        joined = set(
+            Membership.objects.filter(
+                user=user, status=Membership.Status.APPROVED
+            ).values_list("classroom_id", flat=True)
+        )
+        for title, days_ago, solved in history:
+            classroom = classes.get(title)
+            if classroom and classroom.id not in joined:
+                classroom = None  # the class tag is for members only (6.4)
+            _play(user, classroom, now - timedelta(days=days_ago, hours=2), solved)
+        stdout.write(f"new activity: {username} -> {user.rating}")

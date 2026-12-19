@@ -10,7 +10,6 @@
     "label": "Main navigation",
     "home": "Home",
     "profile": "Profile",
-    "teacherRequests": "Teacher requests",
     "puzzles": "Puzzles",
     "classes": "Classes",
     "assignments": "Assignments",
@@ -32,15 +31,25 @@
     "title": "Welcome",
     "greeting": "Hello, {{name}}!",
     "solvePuzzles": "Solve puzzles",
-    "myClasses": "My classes"
-  },
-  "status": {
-    "title": "System status",
-    "api": "API",
-    "database": "Database",
-    "ok": "Working",
-    "checking": "Checking…",
-    "error": "Unavailable"
+    "myClasses": "My classes",
+    "progress": "Your progress",
+    "assignments": "Assignments",
+    "noAssignments": "Nothing to do right now.",
+    "allAssignments": "All assignments",
+    "features": {
+      "courses": {
+        "title": "Courses and classes",
+        "text": "Free step-by-step courses and private classes with a teacher."
+      },
+      "puzzles": {
+        "title": "Interactive puzzles",
+        "text": "Make your moves on the board: every move is checked at once."
+      },
+      "rating": {
+        "title": "Rating",
+        "text": "Your rating grows with every solved puzzle. Compare classes with each other."
+      }
+    }
   },
   "auth": {
     "login": "Log in",
@@ -50,7 +59,7 @@
     "registerTitle": "Create an account",
     "loginField": "Username or email",
     "username": "Username",
-    "usernameHint": "Letters, digits and @ . + - _ only.",
+    "usernameHint": "Letters, digits and . + - _ only.",
     "email": "Email",
     "password": "Password",
     "passwordHint": "At least 8 characters, not only digits.",
@@ -67,7 +76,8 @@
     "role": "Role",
     "memberSince": "Member since",
     "rating": "Rating",
-    "level": "Level"
+    "level": "Level",
+    "calibrating": "The level appears after 10 rated puzzles."
   },
   "teacherRequest": {
     "title": "Become a teacher",
@@ -182,7 +192,11 @@
     "invalid_choice": "Choose one of the available options.",
     "invalid_timezone": "Unknown timezone.",
     "username_taken": "This username is already taken.",
+    "username_has_at": "The username cannot contain @.",
     "email_taken": "This email is already registered.",
+    "title_taken": "This name is already used here. Choose another one.",
+    "puzzle_duplicate": "You have already created this puzzle.",
+    "duplicate_record": "This record already exists.",
     "password_too_short": "The password is too short: use at least 8 characters.",
     "password_too_common": "This password is too common.",
     "password_entirely_numeric": "The password cannot be only digits.",
@@ -244,7 +258,8 @@
     "all": "All levels",
     "beginner": "Beginner (below 1200)",
     "intermediate": "Intermediate (1200–1399)",
-    "advanced": "Advanced (1400+)"
+    "advanced": "Advanced (1400+)",
+    "unknown": "Not determined yet"
   },
   "puzzles": {
     "title": "Puzzles",
@@ -284,7 +299,8 @@
     "ratingChange": "Rating change",
     "retryNotRated": "This try was not rated.",
     "retry": "Try again",
-    "source": "Original game on Lichess"
+    "source": "Original game on Lichess",
+    "unratedTeacher": "not rated (teacher's puzzle)"
   },
   "puzzleForm": {
     "title": "Create a puzzle",
@@ -294,7 +310,7 @@
     "solution": "Solution moves (UCI)",
     "solutionHint": "Space-separated, starting with the student's move: student, reply, student… e.g. e2e4 e7e5 d1h5.",
     "difficulty": "Difficulty rating",
-    "difficultyHint": "From 400 to 3000. 1500 is an average club player.",
+    "difficultyHint": "From 400 to 3000. 1500 is an average club player. Teachers' puzzles do not change the rating.",
     "themes": "Themes",
     "themesHint": "Optional, space-separated, e.g. fork pin mateIn2.",
     "submit": "Create puzzle",

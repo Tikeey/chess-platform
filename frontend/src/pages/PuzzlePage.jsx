@@ -27,11 +27,12 @@ export default function PuzzlePage() {
   const assignmentId = searchParams.get("assignment"); // or from an assignment
   const onboarding = searchParams.has("onboarding"); // a placement test puzzle (6.1)
   const { t } = useTranslation();
-  const { setRating } = useAuth();
+  const { updateProgress } = useAuth();
   const next = useNextPuzzle();
 
   const [task, setTask] = useState(null);
-  const [attempt, setAttempt] = useState(null);
+  const [attempt, setAttempt] = useState(null); // null until the first move
+  const [isRated, setIsRated] = useState(false); // would the next attempt count?
   const [fen, setFen] = useState(null);
   const [lastMove, setLastMove] = useState(null);
   const [feedback, setFeedback] = useState(null); // "correct" | "wrong" | null
@@ -39,31 +40,40 @@ export default function PuzzlePage() {
   const [error, setError] = useState(null); // kept raw, translated on render
   const timer = useRef(null);
 
-  const loadTask = useCallback(() => api(`/puzzles/${id}/`).then(setTask), [id]);
+  const loadTask = useCallback(
+    () =>
+      api(`/puzzles/${id}/`).then((data) => {
+        setTask(data);
+        setIsRated(data.is_rated);
+        return data;
+      }),
+    [id],
+  );
 
-  const start = useCallback(async () => {
+  // Opening a puzzle is not an attempt: it starts with the first move (see handleMove).
+  // An attempt left open earlier continues from where it stopped.
+  useEffect(() => {
+    let cancelled = false;
+    loadTask()
+      .then((data) => {
+        if (cancelled) return;
+        setAttempt(data.attempt);
+        setFen(data.attempt?.fen ?? data.position_fen);
+      })
+      .catch((err) => !cancelled && setError(err));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer.current);
+    };
+  }, [loadTask]);
+
+  function retry() {
     setError(null);
     setFeedback(null);
     setLastMove(null);
-    try {
-      // Where the puzzle was opened from tags the attempt with that class (6.4).
-      const data = await api(`/puzzles/${id}/attempts/`, {
-        method: "POST",
-        body: { lesson: lessonId, assignment: assignmentId },
-      });
-      setAttempt(data);
-      setFen(data.fen);
-    } catch (err) {
-      setError(err);
-    }
-  }, [id, lessonId, assignmentId]);
-
-  useEffect(() => {
-    loadTask()
-      .then(start)
-      .catch(setError);
-    return () => clearTimeout(timer.current);
-  }, [loadTask, start]);
+    setAttempt(null);
+    setFen(task.position_fen);
+  }
 
   async function handleMove(uci) {
     const before = fen;
@@ -72,12 +82,21 @@ export default function PuzzlePage() {
     setBusy(true);
     setError(null);
     try {
-      const data = await api(`/attempts/${attempt.id}/moves/`, {
+      let current = attempt;
+      if (!current) {
+        // Where the puzzle was opened from tags the attempt with that class (6.4).
+        current = await api(`/puzzles/${id}/attempts/`, {
+          method: "POST",
+          body: { lesson: lessonId, assignment: assignmentId },
+        });
+        setAttempt(current);
+      }
+      const data = await api(`/attempts/${current.id}/moves/`, {
         method: "POST",
         body: { uci },
       });
       setAttempt(data.attempt);
-      setRating(data.rating);
+      updateProgress({ rating: data.rating, level: data.level, onboarding: data.onboarding });
       setFeedback(data.correct ? "correct" : "wrong");
       if (data.reply) {
         timer.current = setTimeout(() => {
@@ -88,7 +107,7 @@ export default function PuzzlePage() {
       } else {
         setBusy(false);
       }
-      if (data.attempt.status !== "in_progress") loadTask();
+      if (data.attempt.status !== "in_progress") loadTask().catch(setError);
     } catch (err) {
       setFen(before);
       setLastMove(null);
@@ -100,7 +119,7 @@ export default function PuzzlePage() {
   const described = error ? describeError(error, t) : null;
   const errors = described ? [...described.form, ...(described.fields.uci ?? [])] : [];
 
-  if (!task || !attempt) {
+  if (!task || !fen) {
     return (
       <section>
         <FormErrors messages={errors} />
@@ -109,7 +128,10 @@ export default function PuzzlePage() {
     );
   }
 
-  const finished = attempt.status !== "in_progress";
+  const status = attempt?.status ?? "in_progress";
+  const finished = status !== "in_progress";
+  const rated = attempt ? attempt.is_rated : isRated;
+  const unratedLabel = task.source === "teacher" ? t("puzzles.unratedTeacher") : t("puzzles.unrated");
   const color = t(`puzzles.color.${task.player_color}`);
 
   return (
@@ -139,18 +161,18 @@ export default function PuzzlePage() {
         <h1>{task.title}</h1>
         <p className="muted">
           {t("puzzles.ratingLabel")}: {task.difficulty} ·{" "}
-          {onboarding ? t("onboarding.testPuzzle") : attempt.is_rated ? t("puzzles.rated") : t("puzzles.unrated")}
+          {onboarding ? t("onboarding.testPuzzle") : rated ? t("puzzles.rated") : unratedLabel}
         </p>
 
-        <div className={`puzzle-status ${attempt.status} ${feedback ?? ""}`} aria-live="polite">
-          {attempt.status === "in_progress" && (
+        <div className={`puzzle-status ${status} ${feedback ?? ""}`} aria-live="polite">
+          {status === "in_progress" && (
             <>
               <strong>{feedback === "correct" ? t("puzzles.correct") : t("puzzles.yourTurn", { color })}</strong>
               <p>{feedback === "correct" ? t("puzzles.keepGoing") : t("puzzles.findBest")}</p>
             </>
           )}
-          {attempt.status === "solved" && <strong>{t("puzzles.solved")}</strong>}
-          {attempt.status === "failed" && (
+          {status === "solved" && <strong>{t("puzzles.solved")}</strong>}
+          {status === "failed" && (
             <>
               <strong>{t("puzzles.failed")}</strong>
               <p>{t("puzzles.failedText")}</p>
@@ -185,7 +207,7 @@ export default function PuzzlePage() {
             <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
               {t("puzzles.next")}
             </button>
-            <button type="button" className="button ghost" onClick={start}>
+            <button type="button" className="button ghost" onClick={retry}>
               {t("puzzles.retry")}
             </button>
           </div>

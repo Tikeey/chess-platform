@@ -64,7 +64,7 @@ def make_task(fen=BACK_RANK_FEN, moves="a1a8", difficulty=1500, **extra):
         position_fen=fen,
         solution_moves=moves,
         themes=extra.pop("themes", "mate mateIn1"),
-        source=Task.Source.TEACHER,
+        source=extra.pop("source", Task.Source.LICHESS),
         **extra,
     )
 
@@ -193,6 +193,38 @@ class PuzzleApiTests(TestCase):
         self.assertEqual(ids("status=solved"), [self.task.id])
         self.assertEqual(ids("status=failed"), [])
 
+    def test_failed_filter_ignores_other_users(self):
+        self.move(self.start(self.task)["id"], "g1f1")
+        other = User.objects.create_user("other", "other@example.com", "pw-12345678")
+        Attempt.objects.create(user=other, task=self.task, status="solved", is_rated=False)
+        data = self.client.get("/api/puzzles/?status=failed").json()
+        self.assertEqual([t["id"] for t in data["results"]], [self.task.id])
+
+    def test_opening_a_puzzle_is_not_an_attempt(self):
+        data = self.client.get(f"/api/puzzles/{self.long_task.id}/").json()
+        self.assertEqual(
+            (data["attempt"], data["is_rated"], data["position_fen"]),
+            (None, True, self.long_task.position_fen),
+        )
+        self.assertEqual(Attempt.objects.count(), 0)
+        attempt = self.start(self.long_task)
+        self.move(attempt["id"], "f8h8")
+        data = self.client.get(f"/api/puzzles/{self.long_task.id}/").json()
+        self.assertEqual(data["attempt"]["id"], attempt["id"])
+        self.assertNotEqual(data["attempt"]["fen"], data["position_fen"])
+
+    def test_hints_hidden_in_lists_until_finished(self):
+        task = make_task(title="Mate in 1 #zz9", source_id="zz9", source_url="https://lichess.org/x")
+        row = lambda: next(
+            t for t in self.client.get("/api/puzzles/").json()["results"] if t["id"] == task.id
+        )
+        detail = lambda: self.client.get(f"/api/puzzles/{task.id}/").json()
+        self.assertEqual((row()["title"], row()["themes"]), ("Puzzle #zz9", []))
+        self.assertEqual((detail()["title"], detail()["source_url"]), ("Puzzle #zz9", None))
+        self.move(self.start(task)["id"], "a1a8")
+        self.assertEqual((row()["title"], row()["themes"]), ("Mate in 1 #zz9", ["mate", "mateIn1"]))
+        self.assertEqual(detail()["source_url"], "https://lichess.org/x")
+
     def test_next_picks_untried_task(self):
         attempt = self.start(self.task)
         self.move(attempt["id"], "a1a8")
@@ -230,11 +262,28 @@ class TeacherPuzzleTests(TestCase):
             ("teacher", teacher, "a1a8", "mate backRankMate"),
         )
 
+    def test_teacher_puzzle_is_not_rated_for_students(self):
+        client, _ = self.client_for("teacher")
+        payload = {**self.payload, "difficulty": 3000}
+        task_id = client.post("/api/puzzles/", payload, format="json").json()["id"]
+        student, user = self.client_for("student")
+        self.assertIsNone(student.get("/api/puzzles/next/").json()["task"])
+        self.assertFalse(student.get(f"/api/puzzles/{task_id}/").json()["is_rated"])
+        attempt = student.post(f"/api/puzzles/{task_id}/attempts/").json()
+        data = student.post(f"/api/attempts/{attempt['id']}/moves/", {"uci": "a1a8"}, format="json").json()
+        self.assertEqual((data["attempt"]["status"], data["rating"]), ("solved", 1500))
+
     def test_own_puzzle_is_not_rated(self):
         client, _ = self.client_for("teacher")
         task_id = client.post("/api/puzzles/", self.payload, format="json").json()["id"]
         attempt = client.post(f"/api/puzzles/{task_id}/attempts/").json()
         self.assertFalse(attempt["is_rated"])
+
+    def test_same_puzzle_twice_is_rejected(self):
+        client, _ = self.client_for("teacher")
+        self.assertEqual(client.post("/api/puzzles/", self.payload, format="json").status_code, 201)
+        response = client.post("/api/puzzles/", self.payload, format="json")
+        self.assertEqual(response.json()["fields"], {"position_fen": ["puzzle_duplicate"]})
 
     def test_validation_codes(self):
         client, _ = self.client_for("admin")
@@ -261,3 +310,15 @@ class ImportTests(TestCase):
         task = Task.objects.filter(source="lichess").first()
         # Stored solutions start with the student's move and end with one.
         self.assertEqual(len(task.solution) % 2, 1)
+
+    def test_import_keeps_edited_puzzles(self):
+        call_command("import_puzzles", stdout=StringIO(), stderr=StringIO())
+        task = Task.objects.filter(source="lichess").first()
+        original = task.title
+        Task.objects.filter(pk=task.pk).update(title="Edited by admin")
+        call_command("import_puzzles", stdout=StringIO(), stderr=StringIO())
+        task.refresh_from_db()
+        self.assertEqual(task.title, "Edited by admin")
+        call_command("import_puzzles", update=True, stdout=StringIO(), stderr=StringIO())
+        task.refresh_from_db()
+        self.assertEqual(task.title, original)

@@ -7,6 +7,7 @@ maps codes to its translation keys (`errors.<code>`).
     {"code": "permission_denied"}
 """
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.db import IntegrityError
 from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -19,6 +20,10 @@ class Conflict(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "Conflict."
     default_code = "conflict"
+
+
+def _is_unique_violation(exc):
+    return getattr(exc.__cause__, "sqlstate", None) == "23505"
 
 
 def _flatten(codes):
@@ -35,6 +40,9 @@ def api_exception_handler(exc, context):
         exc = NotFound()
     elif isinstance(exc, DjangoPermissionDenied):
         exc = PermissionDenied()
+    elif isinstance(exc, IntegrityError) and _is_unique_violation(exc):
+        # Two identical requests at once: the services' checks passed, the database said no.
+        exc = Conflict(code="duplicate_record")
 
     response = exception_handler(exc, context)
     if response is None:

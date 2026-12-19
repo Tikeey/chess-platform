@@ -73,7 +73,7 @@ class ClassroomDetailView(APIView):
         if serializer.validated_data.get("type", classroom.type) != classroom.type:
             # Switching public/private would change who can see it; create a new class instead.
             raise ValidationError({"type": ["type_cannot_change"]}, code="type_cannot_change")
-        serializer.save()
+        services.update_classroom(classroom, serializer.validated_data)
         return Response(classroom_data(request, classroom))
 
     def delete(self, request, pk):

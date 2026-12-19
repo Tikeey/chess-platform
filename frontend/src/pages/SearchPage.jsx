@@ -57,7 +57,8 @@ function TeacherResults({ items }) {
           <div className="teacher-head">
             <strong>{teacher.username}</strong>
             <span className="muted small">
-              {t("search.teacherRating", { rating: teacher.rating })} · {t(`levels.${teacher.level}`)}
+              {t("search.teacherRating", { rating: teacher.rating })}
+              {teacher.level && ` · ${t(`levels.${teacher.level}`)}`}
             </span>
           </div>
           {teacher.classes.length > 0 ? (

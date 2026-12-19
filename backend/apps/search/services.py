@@ -45,8 +45,10 @@ def search_classes(user, query):
 
 
 def search_puzzles(user, query):
+    # "Puzzle #abc12" is what a student sees before solving, so accept it as an id too.
+    puzzle_id = query.rsplit("#", 1)[-1]
     matches = Task.objects.filter(
-        Q(title__icontains=query) | Q(themes__icontains=query) | Q(source_id__iexact=query)
+        Q(title__icontains=query) | Q(themes__icontains=query) | Q(source_id__iexact=puzzle_id)
     )
     return _prefix_first(matches, "title", query)
 

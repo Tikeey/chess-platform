@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -11,13 +11,17 @@ export default function RegisterPage() {
   const { t, i18n } = useTranslation();
   const { user, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ username: "", email: "", password: "" });
   const [errors, setErrors] = useState({ form: [], fields: {} });
   const [submitting, setSubmitting] = useState(false);
 
-  // Right after registering, the user is set before navigate() runs, so this redirect
-  // decides where a new account lands: the placement test (6.1).
-  if (user) return <Navigate to={user.onboarding === "pending" ? "/onboarding" : "/profile"} replace />;
+  // A new account lands on the placement test (6.1). Somebody who came by a class invite
+  // sees the invite first; the join page and the home page offer the test later.
+  const from = location.state?.from;
+  const landing = from?.startsWith("/join/") ? from : "/onboarding";
+  // Right after registering, the user is set before navigate() runs, so this redirect decides.
+  if (user) return <Navigate to={user.onboarding === "pending" ? landing : "/profile"} replace />;
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
@@ -33,7 +37,7 @@ export default function RegisterPage() {
         password: form.password,
         language: i18n.resolvedLanguage,
       });
-      navigate("/onboarding", { replace: true });
+      navigate(landing, { replace: true });
     } catch (error) {
       setErrors(describeError(error, t));
     } finally {
@@ -82,7 +86,7 @@ export default function RegisterPage() {
         </button>
       </form>
       <p className="muted">
-        {t("auth.haveAccount")} <Link to="/login">{t("auth.login")}</Link>
+        {t("auth.haveAccount")} <Link to="/login" state={location.state}>{t("auth.login")}</Link>
       </p>
     </section>
   );

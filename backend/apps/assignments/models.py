@@ -1,6 +1,7 @@
 """Assignments: puzzles a teacher gives a private class, with a due date (CLAUDE.md 6.2)."""
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class Assignment(models.Model):
@@ -23,6 +24,11 @@ class Assignment(models.Model):
 
     class Meta:
         ordering = ["due_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "classroom", Lower("title"), name="unique_assignment_title_per_class"
+            )
+        ]
 
     def __str__(self):
         return self.title

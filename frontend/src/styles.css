@@ -305,8 +305,7 @@ textarea:focus-visible {
 
 /* Badges and pills */
 
-.badge,
-.pill {
+.badge {
   display: inline-block;
   padding: 0 10px;
   border-radius: 999px;
@@ -321,8 +320,7 @@ textarea:focus-visible {
 }
 
 .role-teacher,
-.status-approved,
-.pill.ok {
+.status-approved {
   color: var(--ok);
 }
 
@@ -331,13 +329,8 @@ textarea:focus-visible {
   color: var(--warn);
 }
 
-.status-rejected,
-.pill.error {
+.status-rejected {
   color: var(--error);
-}
-
-.pill.checking {
-  color: var(--muted);
 }
 
 /* Tabs and tables */

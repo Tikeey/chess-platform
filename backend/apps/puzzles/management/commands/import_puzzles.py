@@ -3,7 +3,8 @@
     docker compose exec backend python manage.py import_puzzles [path/to/file.csv]
 
 Without a path it loads the fixture shipped in the repo (about 200 puzzles).
-Safe to run many times: puzzles are matched by their Lichess id.
+Safe to run many times: puzzles are matched by their Lichess id, and existing ones keep
+their current data (an admin may have edited them). `--update` overwrites them from the file.
 """
 import csv
 from pathlib import Path
@@ -49,15 +50,19 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("path", nargs="?", default=str(FIXTURE))
+        parser.add_argument(
+            "--update", action="store_true", help="overwrite existing puzzles with the file's data"
+        )
 
     @transaction.atomic
-    def handle(self, *args, path, **options):
+    def handle(self, *args, path, update, **options):
         try:
             handle = open(path, newline="", encoding="utf-8")
         except OSError as error:
             raise CommandError(f"cannot open {path}: {error}") from None
 
-        created = updated = skipped = 0
+        save = Task.objects.update_or_create if update else Task.objects.get_or_create
+        created = existing = skipped = 0
         with handle:
             for row in csv.DictReader(handle):
                 puzzle_id = row["PuzzleId"]
@@ -68,7 +73,7 @@ class Command(BaseCommand):
                     self.stderr.write(f"skipped {puzzle_id}: {error.code}")
                     continue
                 themes = row.get("Themes", "").split()
-                _, was_created = Task.objects.update_or_create(
+                _, was_created = save(
                     source=Task.Source.LICHESS,
                     source_id=puzzle_id,
                     defaults={
@@ -81,8 +86,8 @@ class Command(BaseCommand):
                     },
                 )
                 created += was_created
-                updated += not was_created
+                existing += not was_created
 
         self.stdout.write(
-            self.style.SUCCESS(f"Puzzles: {created} created, {updated} updated, {skipped} skipped.")
+            self.style.SUCCESS(f"Puzzles: {created} created, {existing} {'updated' if update else 'kept'}, {skipped} skipped.")
         )

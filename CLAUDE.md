@@ -56,13 +56,13 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-**Joint stabilization (PR #14, 2026-12-19).** Claude Code reviewed role flows, localization, offline startup and move recovery in the repository. Codex implemented retry visibility, stale move detection, recovery, timeouts, startup and language fixes, and regression tests. Isolated offline restart and role checks passed. Next for Claude Code: rehearse the full UI with disposable data, including a stalled final move and a failed refresh. Keep the shared database and branch intact. No merge or new features. See PROJECT_REVIEW.md.
+**Joint stabilization (PR #14, 2026-12-19).** Codex and Claude Code completed the browser rehearsal. All 15 Edge runs passed on a fresh isolated stack (student, practice, classroom, network and admin in RU/KK/EN). See PROJECT_REVIEW.md and scripts/e2e/README.md. Next: team review of PR #14 and translations. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
 
 Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
-**Review branch:** `feature/placement-integrity` from `f543cc1`. Placement puzzles protected, first rated start closes placement with a warning, test titles hidden until completion of the attempt. Next: review the PR, rehearse retries, languages and offline startup (see `PROJECT_REVIEW.md`). No new roadmap stage approved.
+**Review branch:** `feature/placement-integrity` from `f543cc1`. Placement integrity, move recovery, stale form and membership responses, skip navigation, retry board reset, localized labels and offline startup fixes. The user merges PRs.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -518,11 +518,11 @@ Python is not installed on the host machine; run all backend commands inside the
 - Keep this file and the `docs/` diagrams in sync with the code.
 
 ### Definition of done for the exam demo
-- [ ] More than 5 functionalities work end to end in the demo
+- [x] More than 5 functionalities work end to end in the demo
 - [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
 - [x] Search works across 2–3 entity types with accurate results
 - [x] Admin panel: CRUD, role-based access, clean layout
-- [ ] Project starts locally with one command and has seeded demo data (fallback in case the network fails during the demo)
+- [x] Project starts locally with one command and has seeded demo data (fallback with cached images)
 - [ ] Slides ready: topic, aim, 3–5 objectives, 2–3 competitors, SWOT, use-case diagram (3+ actors, 5+ use cases), ER diagram (5+ entities with PK and FK)
 
 ---

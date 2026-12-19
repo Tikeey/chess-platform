@@ -16,9 +16,13 @@ export default function JoinPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     setClassroom(null);
     setError(null);
-    api(`/join/${encodeURIComponent(code)}/`).then(setClassroom).catch(setError);
+    api(`/join/${encodeURIComponent(code)}/`)
+      .then((data) => active && setClassroom(data))
+      .catch((err) => active && setError(err));
+    return () => { active = false; };
   }, [code]);
 
   return (

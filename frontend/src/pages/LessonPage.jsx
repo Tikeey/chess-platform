@@ -15,8 +15,12 @@ export default function LessonPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     setLesson(null);
-    api(`/lessons/${id}/`).then(setLesson).catch(setError);
+    api(`/lessons/${id}/`)
+      .then((data) => active && setLesson(data))
+      .catch((err) => active && setError(err));
+    return () => { active = false; };
   }, [id]);
 
   async function markRead() {

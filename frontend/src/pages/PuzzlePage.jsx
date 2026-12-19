@@ -42,6 +42,7 @@ export default function PuzzlePage() {
   const [busy, setBusy] = useState(false);
   const [interrupted, setInterrupted] = useState(null);
   const [restored, setRestored] = useState(false);
+  const [boardVersion, setBoardVersion] = useState(0);
   const [error, setError] = useState(null); // kept raw, translated on render
   const timer = useRef(null);
 
@@ -87,6 +88,8 @@ export default function PuzzlePage() {
   }, []);
 
   function retry() {
+    // Reset the board immediately instead of animating the previous position backwards.
+    setBoardVersion((version) => version + 1);
     setIsRated(false);
     setRestored(false);
     setSteps(null);
@@ -108,6 +111,7 @@ export default function PuzzlePage() {
       setIsRated(state.task.is_rated);
       setAttempt(state.attempt);
       setFen(state.fen);
+      setBoardVersion((version) => version + 1);
       updateProgress(state.progress);
       setError(null);
       setRestored(true);
@@ -205,6 +209,7 @@ export default function PuzzlePage() {
           </p>
         )}
         <ChessBoard
+          key={boardVersion}
           fen={fen}
           orientation={task.player_color}
           onMove={finished || steps ? undefined : handleMove}

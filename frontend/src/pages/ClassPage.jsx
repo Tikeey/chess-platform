@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -109,12 +109,18 @@ function Members({ classroom, onChanged }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(null);
 
-  const load = useCallback(() => {
-    setItems(null);
-    api(`/classes/${classroom.id}/members/?status=${filter}`).then(setItems).catch(setError);
-  }, [classroom.id, filter]);
+  const [revision, setRevision] = useState(0);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    // A decision may finish after the teacher has already switched tabs.
+    let active = true;
+    setItems(null);
+    setError(null);
+    api(`/classes/${classroom.id}/members/?status=${filter}`)
+      .then((rows) => active && setItems(rows))
+      .catch((err) => active && setError(err));
+    return () => { active = false; };
+  }, [classroom.id, filter, revision]);
 
   async function act(membership, action) {
     if (action === "remove" && !window.confirm(t("classes.removeConfirm", { name: membership.user.username }))) {
@@ -127,8 +133,8 @@ function Members({ classroom, onChanged }) {
         action === "remove" ? `/memberships/${membership.id}/` : `/memberships/${membership.id}/${action}/`,
         { method: action === "remove" ? "DELETE" : "POST" },
       );
-      load();
-      onChanged();
+      setRevision((value) => value + 1);
+      await onChanged();
     } catch (err) {
       setError(err);
     } finally {
@@ -238,11 +244,15 @@ export default function ClassPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let active = true;
     setClassroom(null);
     setLessons(null);
     setAssignments(null);
     setError(null);
-    api(`/classes/${id}/`).then(setClassroom).catch(setError);
+    api(`/classes/${id}/`)
+      .then((data) => active && setClassroom(data))
+      .catch((err) => active && setError(err));
+    return () => { active = false; };
   }, [id]);
 
   // An outsider gets only the card of a private class; load what is inside when it is open.

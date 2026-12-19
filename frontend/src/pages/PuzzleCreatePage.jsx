@@ -27,8 +27,10 @@ export default function PuzzleCreatePage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     if (!id) return;
-    api(`${listPath}/${id}/`)
+    api(`${listPath}/${id}/`, { signal })
       .then((task) => {
         setForm({
           title: task.title,
@@ -39,7 +41,8 @@ export default function PuzzleCreatePage() {
         });
         setLocked(task.attempts_count > 0);
       })
-      .catch(setError);
+      .catch((err) => { if (!signal.aborted) setError(err); });
+    return () => controller.abort();
   }, [id, listPath]);
 
   const preview = useMemo(() => {

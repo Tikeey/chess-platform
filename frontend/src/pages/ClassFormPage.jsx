@@ -24,12 +24,15 @@ export default function ClassFormPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     if (!id) return;
-    api(`/classes/${id}/`)
+    api(`/classes/${id}/`, { signal })
       .then((data) =>
         setForm({ title: data.title, description: data.description, type: data.type, level: data.level }),
       )
-      .catch(setError);
+      .catch((err) => { if (!signal.aborted) setError(err); });
+    return () => controller.abort();
   }, [id]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });

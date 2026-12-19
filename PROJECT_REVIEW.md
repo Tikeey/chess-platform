@@ -1,6 +1,6 @@
 # Chess learning platform review · 19 December 2026
 
-**Verdict.** The MVP has enough implemented functionality for the exam. Freeze feature work until a clean rehearsal. The main risk is that individually correct screens disagree about the same student's progress. A rubric score would require seeing the presentation and the live workflows.
+**Verdict.** The demo covers seven core workflows plus the separately graded search, language switcher and admin panel. Keep the feature freeze through the exam. The immediate operational risk is the assignment deadline. A rubric score also requires seeing the students' slides and presentation.
 
 Review base `f543cc1`. Targeted code review of placement, puzzle play, rating, classes, assignments and localization. Claude reviewed the findings and supplied acceptance checks from the report alone. Codex reproduced both placement cases on a temporary PostgreSQL test database and implemented the changes. The team agreed to prioritize placement integrity and rehearsal. Archiving and storing a snapshot of difficulty bands were Claude's suggestions for future consideration.
 
@@ -31,12 +31,31 @@ docker compose -p chess-rehearsal -f docker-compose.yml -f compose.rehearsal.yml
 docker compose -p chess-rehearsal -f docker-compose.yml -f compose.rehearsal.yml down
 ```
 
-## Browser checks still to rehearse
+## Browser rehearsal and exam plan
 
-1. **Retry status, before the demo.** Fail once and leave the next attempt halfway through. The puzzle catalog shows the best finished result (failed), while the assignment table shows current work (in progress). See puzzles/services.py results_for, puzzles/views.py TaskListView and assignments/services.py results. Keep the distinction visible with a resume action and separate labels for best result and current attempt. Changing result precedence alone could also hide earned solution access. After success, both views should show solved with no second Elo event.
-2. **Network interruption.** Interrupt the connection during a move. Verify the recovery button, resume the board, and compare the profile rating with the result. Test the same puzzle in two tabs.
-3. **Demo data and languages.** Check that an assignment is still open on the exam date and another is late. Exercise student registration, placement, class request, teacher approval, assignment, results, class comparison and admin CRUD on disposable data. Search for a known class, teacher and puzzle, plus an empty result. Switch RU, KK and EN on each role, reload and inspect validation errors and narrow layouts. Students should review terminology. Key parity only compares keys.
-4. **Offline fallback.** Prepare images and dependencies on the presentation machine ahead of time. Use `docker compose up -d --no-build --pull never` for the regular stack with cached images. Check the actual browser, board and current deadlines on that machine.
+**Final run: 15/15 passed** in one invocation against a fresh database on Dec 19. Each cell represents a full suite. The network suite includes deliberate faults. Desktop viewport 1366 × 820, selected layout checks at 375 × 812.
+
+| Edge walkthrough | RU | KK | EN |
+|---|---|---|---|
+| Student, placement, course, search, profile | Pass | Pass | Pass |
+| Guest, filters, ten rated attempts, calibration | Pass | Pass | Pass |
+| Teacher, private class, Premium, homework and results | Pass | Pass | Pass |
+| Two tabs, stalled final move, offline recovery, profile failures | Pass | Pass | Pass |
+| Admin CRUD, filters and teacher approval or rejection | Pass | Pass | Pass |
+
+Claude Code wrote the admin walkthrough and reviewed the code and test coverage. Codex implemented the other suites, ran Microsoft Edge against an isolated Compose project and integrated the fixes. [Reproduction instructions and scenario list](scripts/e2e/README.md).
+
+| Finding | Resolution |
+|---|---|
+| Skipping placement left the questionnaire on screen with a disabled submit button. | Return home after a successful skip. The profile still offers the test until the first rated attempt. |
+| A delayed initial request overwrote an edited course name. | Cancel stale form requests in five editors. Ignore stale responses on course, lesson, invite and placement screens. |
+| A rejected applicant disappeared when the teacher quickly switched tabs. | Refresh the currently selected membership list after the decision and ignore obsolete responses. |
+| The first click after a retry or reconnection could be lost during the board reset. | Remount the board on retry and after authoritative recovery. |
+| Two Kazakh buttons both said “Шығу”. | Use “Сыныптан шығу” for leaving a class. |
+
+**December 22 demo.** The local database check found nine active demo accounts, four classes, 200 puzzles and zero placement sets missing a task. Both existing assignments expire before the exam. Create a new assignment live as the teacher with a future deadline and keep the previous one to show late results. Use separate accounts for a teacher applicant and an enrolled student. Use different browser profiles for each role, since tabs in one profile share a session.
+
+Prepare images and dependencies on the presentation machine ahead of time. Use `docker compose up -d --no-build --pull never` for the regular stack with cached images. Check the projector and actual screen size before the exam.
 
 ## Engineering backlog
 
@@ -49,4 +68,4 @@ docker compose -p chess-rehearsal -f docker-compose.yml -f compose.rehearsal.yml
 
 Claude Code's second review identified stalled requests and a failed refresh after the final move. Puzzle requests now time out after ten seconds. A failed final refresh enters the same recovery path. A simulated timeout verified one POST followed by two reads.
 
-Baseline 179 Django tests passed. Branch 183 passed, no migration drift, 6 frontend tests, 555 matching locale keys, Vite build passed with a large chunk warning. No full browser walkthrough, load test or assessment of slides. No production data repair. Apply onboarding migration 0002 through the normal Compose startup after merge.
+Baseline 179 Django tests passed. Branch 183 passed, no migration drift, 6 frontend tests, 555 matching locale keys, Vite build passed with a large chunk warning. No load test, physical mobile device test, linguistic sign-off or assessment of slides. Apply onboarding migration 0002 through the normal Compose startup after merge.

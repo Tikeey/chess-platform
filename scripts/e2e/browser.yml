@@ -1,0 +1,9 @@
+# Apply after compose.rehearsal.yml. Publish only Vite on loopback.
+name: chess-browser
+services:
+  frontend:
+    ports: !override
+      - "127.0.0.1:15173:5173"
+    networks: [default, browser]
+networks:
+  browser: {}

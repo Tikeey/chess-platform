@@ -4,27 +4,32 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 
 import { useAuth } from "../auth/AuthContext.jsx";
 import useDisclosure from "../hooks/useDisclosure.js";
-import useMediaQuery, { COMPACT } from "../hooks/useMediaQuery.js";
+import useShell from "../hooks/useShell.js";
+import Icon from "./Icon.jsx";
 import LanguageSwitcher from "./LanguageSwitcher.jsx";
 
-function Navigation({ user }) {
+function Navigation({ user, icons = false }) {
   const { t } = useTranslation();
+  const link = (to, key, end = false) => (
+    <NavLink to={to} end={end}>
+      {icons && <Icon name={key} />}
+      {t(`nav.${key}`)}
+    </NavLink>
+  );
   return (
     <nav className="nav" aria-label={t("nav.label")}>
-      <NavLink to="/" end>
-        {t("nav.home")}
-      </NavLink>
-      {user && <NavLink to="/classes">{t("nav.classes")}</NavLink>}
-      {user && <NavLink to="/assignments">{t("nav.assignments")}</NavLink>}
-      {user && <NavLink to="/puzzles">{t("nav.puzzles")}</NavLink>}
-      {user && <NavLink to="/leaderboard">{t("nav.leaderboard")}</NavLink>}
-      {user?.role === "admin" && <NavLink to="/admin">{t("nav.admin")}</NavLink>}
+      {link("/", "home", true)}
+      {user && link("/classes", "classes")}
+      {user && link("/assignments", "assignments")}
+      {user && link("/puzzles", "puzzles")}
+      {user && link("/leaderboard", "leaderboard")}
+      {user?.role === "admin" && link("/admin", "admin")}
     </nav>
   );
 }
 
 // The header box opens the search page; on that page its own field takes over.
-function HeaderSearch() {
+function HeaderSearch({ wide = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -41,11 +46,12 @@ function HeaderSearch() {
 
   return (
     <form className="header-search" role="search" onSubmit={handleSearch}>
+      {wide && <Icon name="search" />}
       <input
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={t("search.headerPlaceholder")}
+        placeholder={t(wide ? "search.railPlaceholder" : "search.headerPlaceholder")}
         aria-label={t("search.title")}
         maxLength={100}
       />
@@ -90,6 +96,10 @@ function AccountMenu({ user, onLogout }) {
         aria-controls="account-panel"
         onClick={toggle}
       >
+        {/* The initial is decoration; the name next to it says who is logged in. */}
+        <span className="avatar" aria-hidden="true">
+          {Array.from(user.username)[0]?.toUpperCase()}
+        </span>
         <span className="account-user" title={user.username}>
           {user.username}
         </span>
@@ -107,12 +117,16 @@ function AccountMenu({ user, onLogout }) {
 
 function GuestLinks() {
   const { t } = useTranslation();
+  const { pathname, state } = useLocation();
+  // Between the two forms the return destination (a class invite, a protected page) is
+  // kept, as their own links do. Elsewhere there is nothing to carry.
+  const keep = pathname === "/login" || pathname === "/register" ? state : undefined;
   return (
     <div className="account">
-      <Link className="button ghost" to="/login">
+      <Link className="button ghost" to="/login" state={keep}>
         {t("auth.login")}
       </Link>
-      <Link className="button" to="/register">
+      <Link className="button" to="/register" state={keep}>
         {t("auth.register")}
       </Link>
     </div>
@@ -123,7 +137,7 @@ export default function Layout() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const compact = useMediaQuery(COMPACT);
+  const { compact, rail } = useShell(user);
   const menu = useDisclosure();
 
   useEffect(() => menu.close(), [compact, menu.close]);
@@ -138,13 +152,22 @@ export default function Layout() {
 
   const brand = (
     <Link to="/" className="brand">
-      <span className="brand-mark" aria-hidden="true" />
+      <span className="brand-mark" aria-hidden="true">
+        ♞
+      </span>
       <span>{t("app.name")}</span>
     </Link>
   );
 
+  // The three children keep their places, so a resize never remounts the page.
   return (
-    <div className="app">
+    <div className={rail ? "app with-rail" : "app"}>
+      {rail && (
+        <aside className="rail">
+          {brand}
+          <Navigation user={user} icons />
+        </aside>
+      )}
       {compact ? (
         <header className="topbar compact">
           {brand}
@@ -174,11 +197,11 @@ export default function Layout() {
           </div>
         </header>
       ) : (
-        <header className="topbar">
-          {brand}
-          <Navigation user={user} />
+        <header className={rail ? "topbar toolbar" : "topbar"}>
+          {!rail && brand}
+          {!rail && <Navigation user={user} />}
           <div className="topbar-right">
-            {user && <HeaderSearch />}
+            {user && <HeaderSearch wide={rail} />}
             <LanguageSwitcher />
             {user ? <AccountMenu user={user} onLogout={handleLogout} /> : user === null && <GuestLinks />}
           </div>

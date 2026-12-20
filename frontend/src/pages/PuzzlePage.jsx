@@ -295,6 +295,14 @@ export default function PuzzlePage() {
         </div>
 
         <FormErrors messages={[...errors, ...next.errors]} />
+        {/* A tab opened before the test was started: say where to finish it. */}
+        {error?.data?.code === "onboarding_in_progress" && (
+          <p>
+            <Link className="button" to="/onboarding">
+              {t("home.continueTest")}
+            </Link>
+          </p>
+        )}
         {next.message && <p className="muted">{t(next.message)}</p>}
 
         {finished && onboarding && (

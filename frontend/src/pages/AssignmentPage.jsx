@@ -103,6 +103,7 @@ export default function AssignmentPage() {
   }
 
   const progress = assignment.my_progress;
+  const unsolved = progress && assignment.tasks.find((task) => task.result?.status !== "solved");
 
   return (
     <article className="assignment">
@@ -135,8 +136,28 @@ export default function AssignmentPage() {
           label={t("assignments.solvedOf", { solved: progress.solved, total: progress.total })}
         />
       )}
+      {unsolved && (
+        <div className="actions">
+          <Link className="button" to={`/puzzles/${unsolved.id}?assignment=${assignment.id}`}>
+            {t("lessons.solveNext")}
+          </Link>
+        </div>
+      )}
       {progress?.done && (
         <p className="alert success">{t(progress.late ? "assignments.doneLate" : "assignments.doneText")}</p>
+      )}
+
+      {assignment.can_manage && (
+        <>
+          <h2>{t("assignments.results")}</h2>
+          <p className="muted">
+            {t("assignments.studentsDone", {
+              done: assignment.class_progress.done,
+              total: assignment.class_progress.students,
+            })}
+          </p>
+          <Results assignment={assignment} />
+        </>
       )}
 
       <div className="card">
@@ -153,19 +174,6 @@ export default function AssignmentPage() {
           ))}
         </ol>
       </div>
-
-      {assignment.can_manage && (
-        <>
-          <h2>{t("assignments.results")}</h2>
-          <p className="muted">
-            {t("assignments.studentsDone", {
-              done: assignment.class_progress.done,
-              total: assignment.class_progress.students,
-            })}
-          </p>
-          <Results assignment={assignment} />
-        </>
-      )}
     </article>
   );
 }

@@ -51,6 +51,7 @@ export default function LessonPage() {
   }
 
   const solved = lesson.tasks.filter((task) => task.my_result === "solved").length;
+  const unsolved = lesson.tasks.find((task) => task.my_result !== "solved");
 
   return (
     <article className="lesson">
@@ -70,15 +71,31 @@ export default function LessonPage() {
           </div>
         )}
       </div>
-      {lesson.level_no && <p className="muted">{t("lessons.level", { level: lesson.level_no })}</p>}
+      {(lesson.level_no || (lesson.tasks.length > 0 && lesson.done && !lesson.can_manage)) && (
+        <p className="class-facts">
+          {lesson.level_no && <span>{t("lessons.level", { level: lesson.level_no })}</span>}
+          {lesson.tasks.length > 0 && lesson.done && !lesson.can_manage && (
+            <span className="badge result-solved">{t("lessons.done")}</span>
+          )}
+        </p>
+      )}
       <FormErrors messages={errors} />
 
-      <Markdown>{lesson.content}</Markdown>
+      <div className="reading">
+        <Markdown>{lesson.content}</Markdown>
+      </div>
 
       {lesson.tasks.length > 0 && (
         <div className="card">
           <h2>{t("lessons.practice")}</h2>
           <p className="muted">{t("lessons.solvedOf", { solved, total: lesson.tasks.length })}</p>
+          {unsolved && !lesson.can_manage && (
+            <p>
+              <Link className="button" to={`/puzzles/${unsolved.id}?lesson=${lesson.id}`}>
+                {t("lessons.solveNext")}
+              </Link>
+            </p>
+          )}
           <ol className="lesson-list">
             {lesson.tasks.map((task) => (
               <li key={task.id}>

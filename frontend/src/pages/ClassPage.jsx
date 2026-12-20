@@ -5,8 +5,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { AssignmentList } from "../components/AssignmentParts.jsx";
+import ClassHead from "../components/ClassHead.jsx";
 import ClassLeaderboard from "../components/ClassLeaderboard.jsx";
-import { LockIcon } from "../components/ClassCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import JoinPanel from "../components/JoinPanel.jsx";
 import LoadError from "../components/LoadError.jsx";
@@ -40,8 +40,11 @@ function InviteBox({ classroom, onChange, onError }) {
 
   return (
     <div className="card invite">
+      <div>
       <h2>{t("classes.invite")}</h2>
       <p className="muted">{t("classes.inviteText")}</p>
+      </div>
+      <div>
       <p className="join-code">{classroom.join_code}</p>
       <p className="invite-link">
         <code>{link}</code>
@@ -54,13 +57,14 @@ function InviteBox({ classroom, onChange, onError }) {
           {t("classes.regenerate")}
         </button>
       </div>
+      </div>
     </div>
   );
 }
 
 function LessonList({ classroom, lessons }) {
   const { t } = useTranslation();
-  if (lessons.length === 0) return <p className="muted">{t("lessons.empty")}</p>;
+  if (lessons.length === 0) return <p className="empty-state">{t("lessons.empty")}</p>;
 
   // Public courses are split into levels (6.2); private classes are one list.
   const groups = [];
@@ -70,6 +74,9 @@ function LessonList({ classroom, lessons }) {
     groups[groups.length - 1].lessons.push(lesson);
   }
   const done = lessons.filter((lesson) => lesson.done).length;
+  const next = lessons.find((lesson) => !lesson.done);
+  // Joining the course stays the main action until the student has joined it.
+  const invited = classroom.type === "public" && classroom.my_status !== "approved";
   const progress = t("lessons.progress", { done, total: lessons.length });
 
   return (
@@ -83,17 +90,41 @@ function LessonList({ classroom, lessons }) {
           <span className="muted small">{progress}</span>
         </div>
       )}
+      {!classroom.can_manage &&
+        (next ? (
+          <div className="next-step">
+            <p>
+              <span className="eyebrow">{t("lessons.nextUp")}</span>
+              <strong>{next.title}</strong>
+            </p>
+            <Link className={`button${invited ? " ghost" : ""}`} to={`/lessons/${next.id}`}>
+              {t(done ? "lessons.continue" : "lessons.start")}
+            </Link>
+          </div>
+        ) : (
+          <div className="next-step is-complete">
+            <strong>{t("lessons.allDone")}</strong>
+          </div>
+        ))}
       {groups.map((group) => (
         <div key={group.key ?? "all"} className="lesson-group">
           {group.key !== null && <h3>{t("lessons.level", { level: group.key })}</h3>}
-          <ol className="lesson-list">
+          <ol
+            className="lesson-list"
+            start={lessons.indexOf(group.lessons[0]) + 1}
+            style={{ counterReset: `item ${lessons.indexOf(group.lessons[0])}` }}
+          >
             {group.lessons.map((lesson) => (
               <li key={lesson.id}>
                 <Link to={`/lessons/${lesson.id}`}>{lesson.title}</Link>
                 <span className="muted small">
                   {t("lessons.puzzlesCount", { count: lesson.tasks_count })}
                 </span>
-                {lesson.done && !classroom.can_manage && <span className="badge result-solved">{t("lessons.done")}</span>}
+                {!classroom.can_manage && (
+                  <span className={`badge ${lesson.done ? "result-solved" : "muted"}`}>
+                    {t(lesson.done ? "lessons.done" : "lessons.notDone")}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
@@ -322,11 +353,7 @@ export default function ClassPage() {
       <p className="muted">
         <Link to="/classes">← {t("classes.backToList")}</Link>
       </p>
-      <div className="page-head">
-        <h1>
-          {!canOpen && <LockIcon />}
-          {classroom.title}
-        </h1>
+      <ClassHead classroom={classroom}>
         <div className="actions">
           {classroom.type === "public" && !member && !classroom.can_manage && (
             <button type="button" className="button" onClick={join} disabled={busy}>
@@ -349,22 +376,18 @@ export default function ClassPage() {
             </>
           )}
         </div>
-      </div>
-      <p className="muted">
-        <span className={`badge type-${classroom.type}`}>{t(`classes.type.${classroom.type}`)}</span>{" "}
-        {[
-          classroom.level && t(`levels.${classroom.level}`),
-          t("classes.by", { name: classroom.owner.username }),
-          t("classes.membersCount", { count: classroom.members_count }),
-          !canOpen && t("classes.lessonsCount", { count: classroom.lessons_count }),
-          classroom.average_rating !== null && t("classes.averageRating", { rating: classroom.average_rating }),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {classroom.description && <p className="lead">{classroom.description}</p>}
+      </ClassHead>
       <FormErrors messages={errors} />
       <LoadError error={card.error} onRetry={card.reload} saved={card.saved} />
+
+      {classroom.can_manage && classroom.pending_count > 0 && tab !== "members" && (
+        <div className="next-step is-waiting">
+          <strong>{t("classes.newRequests", { count: classroom.pending_count })}</strong>
+          <button type="button" className="button small" onClick={() => selectTab("members")}>
+            {t("classes.reviewRequests")}
+          </button>
+        </div>
+      )}
 
       {!canOpen && <JoinPanel classroom={classroom} onSaved={card.mutate} onRefresh={card.reload} />}
 
@@ -422,7 +445,7 @@ export default function ClassPage() {
           )}
           <LoadError error={assignments.error} onRetry={assignments.reload} />
           {!assignments.data && !assignments.error && <p className="muted">{t("common.loading")}</p>}
-          {assignments.data?.length === 0 && <p className="muted">{t("assignments.empty")}</p>}
+          {assignments.data?.length === 0 && <p className="empty-state">{t("assignments.empty")}</p>}
           {assignments.data?.length > 0 && <AssignmentList assignments={assignments.data} />}
         </>
       )}

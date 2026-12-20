@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { ClassEmblem } from "./ClassHead.jsx";
+import Icon from "./Icon.jsx";
+
 export function LockIcon() {
   const { t } = useTranslation();
   return (
@@ -12,6 +15,14 @@ export function LockIcon() {
   );
 }
 
+// What opening the card leads to, from what the server says this user may do.
+function actionKey(classroom) {
+  if (classroom.can_manage) return "manage";
+  if (classroom.can_open) return classroom.type === "public" ? "view" : "open";
+  if (classroom.my_status === "pending" || classroom.retry_at) return "viewRequest";
+  return classroom.premium_required ? "howToJoin" : "ask";
+}
+
 // One class in a list or in the catalog. Every class can be opened: for an outsider the
 // page of a private class shows this card and how to join (CLAUDE.md 6.2).
 export default function ClassCard({ classroom, recommended = false }) {
@@ -19,11 +30,14 @@ export default function ClassCard({ classroom, recommended = false }) {
   return (
     <Link className={`class-card${classroom.can_open ? "" : " locked"}`} to={`/classes/${classroom.id}`}>
       <span className="class-card-head">
-        <strong>
-          {!classroom.can_open && <LockIcon />}
-          {classroom.title}
-        </strong>
-        <span className={`badge type-${classroom.type}`}>{t(`classes.type.${classroom.type}`)}</span>
+        <ClassEmblem type={classroom.type} />
+        <span className="class-card-title">
+          <strong>
+            {!classroom.can_open && <LockIcon />}
+            {classroom.title}
+          </strong>
+          <span className={`badge type-${classroom.type}`}>{t(`classes.type.${classroom.type}`)}</span>
+        </span>
       </span>
       {classroom.description && <span className="muted clamp">{classroom.description}</span>}
       <span className="muted small">
@@ -48,6 +62,10 @@ export default function ClassCard({ classroom, recommended = false }) {
         )}
         {recommended && <span className="badge status-approved">{t("classes.recommended")}</span>}
         {classroom.premium_required && <span className="badge premium">{t("premium.plans.premium")}</span>}
+      </span>
+      <span className="class-card-action">
+        {t(`classes.card.${actionKey(classroom)}`)}
+        <Icon name="arrow" />
       </span>
     </Link>
   );

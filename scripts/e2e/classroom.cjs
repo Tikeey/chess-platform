@@ -52,7 +52,11 @@ module.exports = async ({
   await goto(s, "/join/" + old);
   await s.getByText(t("errors.join_code_invalid"), { exact: true }).waitFor();
   await goto(s, "/classes?tab=private");
-  await s.locator("a.class-card.locked").filter({ hasText: tag }).click();
+  const card = s.locator("a.class-card.locked").filter({ hasText: tag });
+  assert.ok((await card.locator(".class-card-action").innerText()).includes(t("classes.card.howToJoin")));
+  await card.click();
+  await see(s, ".class-head");
+  assert.equal(await s.locator(".lesson-list, .assignment-list, .join-code, main .tabs").count(), 0);
   await s.getByRole("link", { name: t("join.getPremium") }).click();
   await btn(s, "premium.upgrade").click();
   await btn(s, "join.request").click();
@@ -62,6 +66,10 @@ module.exports = async ({
   await fill(s, { "join-code": invite.toLowerCase() });
   await submit(s);
   await btn(s, "join.request").click();
+  await btn(s, "join.withdraw").waitFor();
+  await goto(s, "/classes?tab=private");
+  assert.ok((await card.locator(".class-card-action").innerText()).includes(t("classes.card.viewRequest")));
+  await goto(s, "/join/" + invite);
   await btn(s, "join.withdraw").waitFor();
   step("invite registration, premium, withdraw and reapply by code");
   const members = async () => {
@@ -105,9 +113,13 @@ module.exports = async ({
   await p.locator(".picker-results button").first().click();
   await submit(p);
   await see(p, ".results-table tbody tr");
+  // The teacher's results come before the list of puzzles.
+  assert.ok((await p.locator(".results-table").boundingBox()).y < (await p.locator(".assignment .lesson-list").boundingBox()).y);
   const assignment = p.url();
   await goto(s, "/assignments");
   await s.getByRole("link", { name: tag + " work" }).click();
+  const first = await s.locator(".lesson-list a").first().getAttribute("href");
+  assert.equal(await s.getByRole("link", { name: t("lessons.solveNext"), exact: true }).getAttribute("href"), first);
   await s.locator(".lesson-list a").first().click();
   await see(s, ".board");
   await move(s, "f8f7");
@@ -127,6 +139,7 @@ module.exports = async ({
   assert.equal(await s.locator(".account-name .rating").innerText(), rating);
   await s.goto(assignment);
   await see(s, ".alert.success");
+  assert.equal(await s.getByRole("link", { name: t("lessons.solveNext"), exact: true }).count(), 0);
   await p.reload();
   await see(p, ".results-table .result-solved.retry");
   await mobile(p);

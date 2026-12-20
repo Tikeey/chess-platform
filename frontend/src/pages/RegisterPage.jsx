@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import AuthCard from "../components/AuthCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import FormField from "../components/FormField.jsx";
 
@@ -13,7 +14,8 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ username: "", email: "", password: "" });
-  const [errors, setErrors] = useState({ form: [], fields: {} });
+  // The refused answer itself is kept, so its messages follow a change of language.
+  const [failure, setFailure] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   // A new account lands on the placement test (6.1). Somebody who came by a class invite
@@ -23,12 +25,13 @@ export default function RegisterPage() {
   // Right after registering, the user is set before navigate() runs, so this redirect decides.
   if (user) return <Navigate to={user.onboarding === "pending" ? landing : "/profile"} replace />;
 
+  const errors = failure ? describeError(failure, t) : { form: [], fields: {} };
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
-    setErrors({ form: [], fields: {} });
+    setFailure(null);
     try {
       // The language picked in the switcher becomes the profile language.
       await register({
@@ -39,15 +42,23 @@ export default function RegisterPage() {
       });
       navigate(landing, { replace: true });
     } catch (error) {
-      setErrors(describeError(error, t));
+      setFailure(error);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <section className="narrow">
-      <h1>{t("auth.registerTitle")}</h1>
+    <AuthCard
+      title={t("auth.registerTitle")}
+      note={t(landing === "/onboarding" ? "auth.nextTest" : "auth.inviteNote")}
+      failure={failure}
+      footer={
+        <>
+          {t("auth.haveAccount")} <Link to="/login" state={location.state}>{t("auth.login")}</Link>
+        </>
+      }
+    >
       <form className="form" onSubmit={handleSubmit} noValidate>
         <FormErrors messages={errors.form} />
         <FormField
@@ -56,6 +67,8 @@ export default function RegisterPage() {
           value={form.username}
           onChange={update}
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           hint={t("auth.usernameHint")}
           required
           errors={errors.fields.username}
@@ -85,9 +98,6 @@ export default function RegisterPage() {
           {submitting ? t("common.sending") : t("auth.register")}
         </button>
       </form>
-      <p className="muted">
-        {t("auth.haveAccount")} <Link to="/login" state={location.state}>{t("auth.login")}</Link>
-      </p>
-    </section>
+    </AuthCard>
   );
 }

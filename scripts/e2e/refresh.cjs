@@ -242,7 +242,7 @@ module.exports = async ({ page, register, tag, lang, t, base, step, see }) => {
   racer.on("request", (r) => r.method() === "POST" && r.url().includes("/api/classes/") && writes.push(r.url().split("/").at(-2)));
   const join = button(racer.locator("main"), "classes.joinCourse");
   const leave = button(racer.locator("main"), "classes.leave");
-  const facts = () => racer.locator("main .page-head + p").innerText();
+  const facts = () => racer.locator("main .class-facts").innerText();
   await racer.goto(url(`/classes/${course.id}`));
   for (const [answer, name] of [[null, "successful"], [failure, "failed"]]) {
     await join.click();

@@ -21,3 +21,9 @@ Thumbs.db
 # Database backups (contain user data)
 backups/*
 !backups/.gitkeep
+
+# Agent reports, reviews and audit screenshots stay local
+*_REVIEW.md
+*_AUDIT.md
+UI_FIXES_*.md
+ui-audit*/

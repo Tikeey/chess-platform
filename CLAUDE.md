@@ -528,6 +528,7 @@ Python is not installed on the host machine; run all backend commands inside the
 - Keep commits small and messages clear (English). Two developers work in parallel, so use feature branches and avoid editing the same files without telling the user.
 - Do not add heavy dependencies without asking.
 - Keep this file and the `docs/` diagrams in sync with the code.
+- Agent reports, code reviews and audit screenshots are local files, ignored by git (`.gitignore`). Never commit them; the report names mentioned in section 3 are not in the repository.
 
 ### Definition of done for the exam demo
 - [x] More than 5 functionalities work end to end in the demo

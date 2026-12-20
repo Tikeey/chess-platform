@@ -26,7 +26,7 @@ function Results({ assignment }) {
 
   return (
     <>
-      <div className="table-wrap">
+      <div className="table-wrap results-wrap">
         <table className="table results-table">
           <thead>
             <tr>

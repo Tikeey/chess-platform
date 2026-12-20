@@ -11,6 +11,26 @@ node scripts/e2e/run.cjs
 docker compose -p chess-browser -f docker-compose.yml -f compose.rehearsal.yml -f scripts/e2e/browser.yml down
 ```
 
+## Frontend checks inside the running stack
+
+`npm test` and `npm run build` may run inside the rehearsal frontend; the dev server must keep working afterwards. Check it on a fresh stack before anything has opened the page (an earlier request keeps the modules in memory and hides a broken cache):
+
+```powershell
+docker compose -p chess-browser -f docker-compose.yml -f compose.rehearsal.yml -f scripts/e2e/browser.yml exec -T frontend npm test
+```
+
+```powershell
+docker compose -p chess-browser -f docker-compose.yml -f compose.rehearsal.yml -f scripts/e2e/browser.yml exec -T frontend npm run build
+```
+
+```powershell
+node scripts/e2e/smoke.cjs
+```
+
+The smoke check opens the login form in a new browser context and fails on any 4xx/5xx response, page error or missing form. A test that starts its own Vite server must give it a separate `cacheDir` (see `frontend/scripts/roles.test.mjs`).
+
+## Notes
+
 Use a new Compose project name in both commands for a fresh seed. The runner assumes the first two puzzles are the first two rows in the repository fixture. It reads the fixture to play moves on the board. The browser performs registration, login, moves and other writes through the UI. The network suite deliberately stalls a response, simulates 502 responses and switches one browser context offline.
 
 To rerun a subset, specify comma-separated languages followed by scenario names, for example `node scripts/e2e/run.cjs ru,kk classroom network`. A failed scenario sets the process exit code to 1. Check the output of the Node command before shutting down the stack.

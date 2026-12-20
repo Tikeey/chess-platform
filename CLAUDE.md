@@ -62,7 +62,13 @@ This project is the final exam project for the course **Basics of Information Sy
 
 **Review fixes 2.2.1 (2026-12-20).** Same branch: CR-05 (long names over assignment results), CR-06 (a late read undoing a later change), CR-07 (board below the window); details in `UI_FIXES_STAGE_2_2_1.md`.
 
-**Merged on 2026-12-20 at the user's request:** `feature/translation-review` and `feature/ui-stabilization` went into `main` together. Codex had not yet reviewed 2.2.1 at the time of the merge. Do not reuse either branch.
+**Merged on 2026-12-20 at the user's request:** `feature/translation-review` and `feature/ui-stabilization` went into `main` together. Codex had not yet reviewed 2.2.1 at the time of the merge. Do not reuse either branch. Merged as PR #16 (`main` at `54ed446`).
+
+**Review fixes 2.2.2 (2026-12-20).** On `feature/ui-results-followup` from `main`: CR-05 for names up to 150 characters at every width, CR-08 (`npm test` broke the running Vite cache); details in `UI_FIXES_STAGE_2_2_2.md`. Accepted by Codex.
+
+**Guest polish 2.3 (2026-12-20).** Same branch: tab icon (UI-14), static diagram on the guest home page (R-01), more long-name checks, English rehearsal; details in `reports/UI_FIXES_STAGE_2_3.md`. Codex accepted 2.2.2 and 2.3 in full; no further interface fixes are needed. Both go into `main` through one PR from `feature/ui-results-followup`, merged by the user; do not reuse the branch afterwards.
+
+**Stage 2.4 (public launch with real users): not started.** It needs the user's separate agreement; no deploy, cloud resources or paid services before that.
 
 **Translation review (2026-12-20).** Codex and Claude Code reviewed all 555 UI strings in each of RU, KK and EN on `feature/translation-review`. All 15 Edge scenarios passed after fixing stale teacher request tabs and waiting for the board to accept moves. Placement failure messages were also checked in all three languages. The team can now review the wording in context. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
 
@@ -528,7 +534,7 @@ Python is not installed on the host machine; run all backend commands inside the
 - Keep commits small and messages clear (English). Two developers work in parallel, so use feature branches and avoid editing the same files without telling the user.
 - Do not add heavy dependencies without asking.
 - Keep this file and the `docs/` diagrams in sync with the code.
-- Agent reports, code reviews and audit screenshots are local files, ignored by git (`.gitignore`). Never commit them; the report names mentioned in section 3 are not in the repository.
+- Agent reports, code reviews and audit screenshots go into `reports/`, a local folder that ignores itself. Never commit them; the report names mentioned in section 3 are not in the repository.
 
 ### Definition of done for the exam demo
 - [x] More than 5 functionalities work end to end in the demo

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,7 +10,11 @@ import { createServer } from "vite";
 
 test("localized header and admin navigation for every role", async (t) => {
   globalThis.document = { documentElement: {} };
+  // A cache of its own: in the shared one this server replaces the optimized dependencies
+  // of a running dev server, which then answers 504 "Outdated Optimize Dep".
+  const cacheDir = await mkdtemp(join(tmpdir(), "vite-test-"));
   const vite = await createServer({
+    cacheDir,
     server: { middlewareMode: true, hmr: false },
     optimizeDeps: { noDiscovery: true },
     plugins: [{
@@ -22,6 +29,7 @@ test("localized header and admin navigation for every role", async (t) => {
   });
   t.after(async () => {
     await vite.close();
+    await rm(cacheDir, { recursive: true, force: true });
     delete globalThis.document;
     delete globalThis.fixtureUser;
   });

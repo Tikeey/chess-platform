@@ -266,6 +266,28 @@ module.exports = async ({ page, lang, base, tag, t, mobile, step }) => {
       assert.notEqual(reviewer, "—", "the reviewer is recorded");
     }
 
+    // Return a stale pending list after the approved tab has already rendered.
+    const pending = "**/api/admin/teacher-requests/?status=pending";
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.route(pending, async (route) => {
+      await gate;
+      await route.fulfill({ json: [] });
+    }, { times: 1 });
+    const requested = page.waitForRequest(pending);
+    await tab("pending").click();
+    await requested;
+    try {
+      await tab("approved").click();
+      await visible(row(student.name));
+    } finally {
+      const finished = page.waitForResponse(pending);
+      release();
+      await (await finished).finished();
+    }
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.ok(await row(student.name).isVisible(), "stale pending response must not replace approved requests");
+
     // The decisions reach the students and the user list.
     await student.page.reload();
     await visible(main(student.page).locator("dl .badge.role-teacher"));

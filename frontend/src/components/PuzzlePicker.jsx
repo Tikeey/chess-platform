@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
-import FormErrors from "./FormErrors.jsx";
+import useLoad from "../hooks/useLoad.js";
+import LoadError from "./LoadError.jsx";
+import StaleGuard from "./StaleGuard.jsx";
 
 const MAX_TASKS = 20;
 
@@ -11,23 +12,22 @@ const MAX_TASKS = 20;
 export default function PuzzlePicker({ selected, onChange, label }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
-  const [error, setError] = useState(null);
+  const [debounced, setDebounced] = useState("");
 
+  // Small debounce so typing does not send a request per key.
   useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setResults([]);
-      return undefined;
-    }
-    // Small debounce so typing does not send a request per key.
-    const timer = setTimeout(() => {
-      api(`/puzzles/?q=${encodeURIComponent(q)}`)
-        .then((data) => setResults(data.results))
-        .catch(setError);
-    }, 300);
+    const timer = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
+
+  const found = useLoad(
+    () => api(`/puzzles/?q=${encodeURIComponent(debounced)}`),
+    debounced || null,
+    { keepPrevious: true },
+  );
+  const results = query.trim() ? (found.data?.results ?? []) : [];
+  // Results of another query must not be added as matches of this one.
+  const stale = found.stale || query.trim() !== debounced;
 
   const chosen = new Set(selected.map((task) => task.id));
 
@@ -72,8 +72,9 @@ export default function PuzzlePicker({ selected, onChange, label }) {
         placeholder={t("lessonForm.searchPlaceholder")}
         autoComplete="off"
       />
-      <FormErrors messages={error ? describeError(error, t).form : []} />
+      <LoadError error={found.error} onRetry={found.reload} />
       {results.length > 0 && (
+        <StaleGuard stale={stale}>
         <ul className="picker-results">
           {results.map((task) => (
             <li key={task.id}>
@@ -91,8 +92,9 @@ export default function PuzzlePicker({ selected, onChange, label }) {
             </li>
           ))}
         </ul>
+        </StaleGuard>
       )}
-      {query.trim() && results.length === 0 && <p className="muted small">{t("lessonForm.noResults")}</p>}
+      {!stale && !found.error && query.trim() && found.data?.results.length === 0 && <p className="muted small">{t("lessonForm.noResults")}</p>}
     </div>
   );
 }

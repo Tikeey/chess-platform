@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 import { formatDateTime } from "../utils/format.js";
 
 const FILTERS = ["pending", "approved", "rejected"];
@@ -11,33 +13,29 @@ const FILTERS = ["pending", "approved", "rejected"];
 export default function AdminTeacherRequestsPage() {
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState("pending");
-  const [items, setItems] = useState(null);
-  const [errors, setErrors] = useState([]);
-  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState(null); // of approve / reject
+  const [busy, setBusy] = useState(() => new Set()); // several rows can be in flight
+  // A refresh after a decision may finish after the admin has switched tabs.
+  const {
+    data: items,
+    error: loadError,
+    saved,
+    reload,
+    mutate,
+  } = useLoad(() => api(`/admin/teacher-requests/?status=${filter}`), filter);
 
-  const load = useCallback(() => {
-    setItems(null);
-    setErrors([]);
-    api(`/admin/teacher-requests/?status=${filter}`)
-      .then(setItems)
-      .catch((error) => {
-        setItems([]);
-        setErrors(describeError(error, t).form);
-      });
-  }, [filter, t]);
-
-  useEffect(load, [load]);
+  useEffect(() => setError(null), [filter]);
 
   async function decide(id, action) {
-    setBusyId(id);
-    setErrors([]);
+    setBusy((ids) => new Set(ids).add(id));
+    setError(null);
     try {
       await api(`/admin/teacher-requests/${id}/${action}/`, { method: "POST" });
-      load();
+      mutate((list) => list.filter((item) => item.id !== id));
     } catch (error) {
-      setErrors(describeError(error, t).form);
+      setError(error);
     } finally {
-      setBusyId(null);
+      setBusy((ids) => new Set([...ids].filter((other) => other !== id)));
     }
   }
 
@@ -62,13 +60,14 @@ export default function AdminTeacherRequestsPage() {
         ))}
       </div>
 
-      <FormErrors messages={errors} />
+      <FormErrors messages={error ? describeError(error, t).form : []} />
 
-      {items === null && <p className="muted">{t("common.loading")}</p>}
-      {items?.length === 0 && <p className="muted">{t("admin.teacherRequests.empty")}</p>}
+      <LoadError error={loadError} onRetry={reload} saved={saved} />
+      {items === null && !loadError && <p className="muted">{t("common.loading")}</p>}
+      {items?.length === 0 && !loadError && <p className="muted">{t("admin.teacherRequests.empty")}</p>}
       {items?.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>{t("auth.username")}</th>
@@ -81,17 +80,17 @@ export default function AdminTeacherRequestsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.user.username}</td>
-                  <td>{item.user.email}</td>
-                  <td className="wrap-text">{item.message || "—"}</td>
-                  <td className="nowrap">{formatDate(item.created_at)}</td>
-                  <td>
+                  <td className="cell-person">{item.user.username}</td>
+                  <td data-label={t("auth.email")} className="cell-person">{item.user.email}</td>
+                  <td data-label={t("teacherRequest.message")} className="wrap-text">{item.message || "—"}</td>
+                  <td data-label={t("admin.teacherRequests.sent")} className="nowrap">{formatDate(item.created_at)}</td>
+                  <td data-label={filter === "pending" ? undefined : t("admin.teacherRequests.reviewedBy")}>
                     {filter === "pending" ? (
                       <div className="row-actions">
                         <button
                           type="button"
                           className="button small"
-                          disabled={busyId === item.id}
+                          disabled={busy.has(item.id)}
                           onClick={() => decide(item.id, "approve")}
                         >
                           {t("admin.teacherRequests.approve")}
@@ -99,7 +98,7 @@ export default function AdminTeacherRequestsPage() {
                         <button
                           type="button"
                           className="button small danger"
-                          disabled={busyId === item.id}
+                          disabled={busy.has(item.id)}
                           onClick={() => decide(item.id, "reject")}
                         >
                           {t("admin.teacherRequests.reject")}

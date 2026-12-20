@@ -1,32 +1,26 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
 import { LockIcon } from "../components/ClassCard.jsx";
-import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 
 // Classes compared by the average rating of their active members (CLAUDE.md 6.4).
 export default function LeaderboardPage() {
   const { t } = useTranslation();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    api("/classes/ranking/").then(setData).catch(setError);
-  }, []);
+  const { data, error, reload } = useLoad(() => api("/classes/ranking/"), "ranking");
 
   return (
     <section>
       <h1>{t("leaderboard.title")}</h1>
       {data && <p className="lead">{t("leaderboard.intro", { days: data.active_days })}</p>}
-      <FormErrors messages={error ? describeError(error, t).form : []} />
+      <LoadError error={error} onRetry={reload} />
       {!data && !error && <p className="muted">{t("common.loading")}</p>}
       {data?.classes.length === 0 && <p className="muted">{t("leaderboard.noClasses")}</p>}
       {data?.classes.length > 0 && (
         <div className="table-wrap">
-          <table className="table leaderboard">
+          <table className="table leaderboard stack">
             <thead>
               <tr>
                 <th className="center">#</th>
@@ -39,18 +33,18 @@ export default function LeaderboardPage() {
             <tbody>
               {data.classes.map((row) => (
                 <tr key={row.id} className={row.is_mine ? "is-me" : ""}>
-                  <td className="center rank">{row.rank ?? "—"}</td>
+                  <td data-label={"#"} className="center rank">{row.rank ?? "—"}</td>
                   <td>
                     {!row.can_open && <LockIcon />}
                     <Link to={`/classes/${row.id}`}>{row.title}</Link>{" "}
                     <span className={`badge type-${row.type}`}>{t(`classes.type.${row.type}`)}</span>
                     {row.is_mine && <span className="muted small"> · {t("leaderboard.mine")}</span>}
                   </td>
-                  <td>{row.owner.username}</td>
-                  <td>
+                  <td data-label={t("leaderboard.teacher")}>{row.owner.username}</td>
+                  <td data-label={t("leaderboard.activeMembers")}>
                     {row.active_count} / {row.members_count}
                   </td>
-                  <td>
+                  <td data-label={t("leaderboard.average")}>
                     {row.average_rating === null ? (
                       <span className="muted">{t("leaderboard.noActive")}</span>
                     ) : (

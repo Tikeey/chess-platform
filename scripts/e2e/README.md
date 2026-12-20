@@ -18,9 +18,14 @@ To rerun a subset, specify comma-separated languages followed by scenario names,
 | Suite | Main checks |
 |---|---|
 | student | Registration, questionnaire, three placement puzzles, recommendations, public course progress, solution replay, search, rankings, profile, password change, teacher request, email login and role guard |
-| practice | Guest and invalid login, skip, puzzle status and level filters, pagination, failure, placement cutoff, next puzzle and calibration after ten rated attempts |
-| classroom | Teacher puzzle CRUD and promotion, invite code rotation and link, Premium, withdrawal and decisions, class ranking, reading, assignment results, retry, late work, membership removal and cleanup |
+| practice | Guest and invalid login, skip, localized puzzle labels in the list and on the board, puzzle status and level filters, pagination, failure, placement cutoff, next puzzle and calibration after ten rated attempts |
+| classroom | Teacher puzzle CRUD and promotion, narrow-screen puzzle list, invite code rotation and link, Premium, withdrawal and decisions, class ranking, reading, assignment results, retry, late work, membership removal and cleanup |
+| ui | Admin table width, premium and menu contrast, load errors with retry, late answers, long text, FEN sample, labels |
 | network | Stale tab, reload, stalled final move, retry, failed refresh, offline board, session recovery and language save error |
-| admin | Dashboard, CRUD for users, public courses, lessons and puzzles, search and filters, role requests, disabled users and deletion rules |
+| admin | Dashboard, CRUD for users, public courses, lessons and puzzles, search and filters, role requests including a delayed response after switching tabs, disabled users and deletion rules |
+
+Two more suites cover stage 2.2 and the review before it. `refresh` checks that a change followed by a failed refresh leaves nothing to repeat, and that outdated results cannot be clicked. `layout` checks the header and menu, the board and result positions, promotion from the keyboard, class tabs in the address, missing records and phone tables; it prints its measurements. `ui`, `refresh` and `layout` run after the others because they share the admin account.
+
+The sixth suite, `ui`, covers the interface fixes: admin tables at 1366 and 1920, contrast in both themes, failed loads and recovery (it injects HTTP 500 in the browser), long usernames, titles and links on phones, the lesson editor sample and uncut labels at 360 pixels.
 
 Selected screens also check for horizontal overflow at 375 pixels. These checks do not evaluate typography, every translation or touch behavior on physical devices.

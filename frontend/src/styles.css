@@ -25,6 +25,9 @@ body {
   color: var(--ink);
   font-size: 16px;
   line-height: 1.55;
+  /* A word longer than its box (URL, username, title) wraps instead of widening the page.
+     It does not change minimum widths, so wide tables still scroll in .table-wrap. */
+  overflow-wrap: break-word;
 }
 
 a {
@@ -42,9 +45,9 @@ h1 {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px 24px;
   flex-wrap: wrap;
-  padding: 10px max(4vw, 16px);
+  gap: 8px 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -54,10 +57,12 @@ h1 {
   gap: 10px;
   color: var(--ink);
   font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
 }
 
 .brand-mark {
+  flex: none;
   width: 22px;
   height: 22px;
   border-radius: 4px;
@@ -67,14 +72,14 @@ h1 {
 
 .nav {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: wrap;
 }
 
 .nav a {
   color: var(--muted);
   text-decoration: none;
-  padding: 8px 10px;
+  padding: 8px;
   border-radius: var(--radius);
 }
 
@@ -85,36 +90,106 @@ h1 {
 .nav a.active {
   color: var(--ink);
   background: var(--surface);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
   margin-left: auto;
 }
 
 .account {
+  position: relative;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.account-name,
+.menu-toggle {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
 }
 
 .account-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 0 10px;
   font-weight: 500;
+}
+
+.account-name:hover,
+.menu-toggle:hover {
+  background: var(--surface);
+}
+
+/* The full name is in the menu and on the profile page. */
+.account-user {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret {
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  transform: translateY(2px);
+}
+
+.account-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, 90vw);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.account-full {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .lang-switch {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 .lang-switch button {
-  min-width: 44px;
+  min-width: 40px;
   min-height: 36px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -131,12 +206,100 @@ h1 {
   border-color: var(--ink);
 }
 
+/* Not wide enough for one row: the sections get a row of their own. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .topbar .nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* Narrow screens: name, language and the menu button; everything else is in the menu. */
+.topbar.compact {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.compact .brand {
+  flex: 1;
+}
+
+.compact .lang-switch button {
+  min-width: 36px;
+  min-height: 40px;
+}
+
+.menu-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+}
+
+.menu-toggle span,
+.menu-toggle span::before,
+.menu-toggle span::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+}
+
+.menu-toggle span::before,
+.menu-toggle span::after {
+  content: "";
+  position: relative;
+}
+
+.menu-toggle span::before {
+  top: -6px;
+}
+
+.menu-toggle span::after {
+  top: 4px;
+}
+
+.site-menu {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0 4px;
+}
+
+/* `hidden` must win over the display rules above. */
+.site-menu[hidden],
+.account-panel[hidden] {
+  display: none;
+}
+
+.site-menu .header-search input {
+  width: 100%;
+}
+
+.site-menu .nav {
+  flex-direction: column;
+}
+
+.site-menu .nav a {
+  padding: 10px 8px;
+}
+
+.account-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 /* Layout */
 
 .content {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 32px max(4vw, 16px);
+  padding: 24px max(4vw, 16px);
+}
+
+/* The admin panel has a side menu and wide tables; other pages keep the reading width. */
+.content:has(> .admin) {
+  max-width: 1440px;
 }
 
 .narrow {
@@ -224,14 +387,34 @@ h1 {
   font-size: 14px;
 }
 
+.button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.button.ghost:hover:not(:disabled) {
+  filter: none;
+  background: var(--line);
+}
+
+.button.danger:hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+
 .button:disabled {
   opacity: 0.6;
   cursor: wait;
 }
 
+.load-error .button {
+  margin-top: 8px;
+  color: var(--ink);
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -281,6 +464,45 @@ textarea:focus-visible {
   margin: 0;
   font-size: 14px;
   color: var(--muted);
+}
+
+.hint p {
+  margin: 0 0 6px;
+}
+
+.code-sample {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* One look for every search field: header, search page, admin lists, puzzle picker. */
+input[type="search"] {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+input[type="search"]:hover {
+  border-color: var(--muted);
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .field-error {
@@ -344,6 +566,8 @@ textarea:focus-visible {
 }
 
 .tabs button {
+  flex: 0 0 auto;
+  max-width: 100%;
   min-height: 40px;
   padding: 0 14px;
   border: 0;
@@ -352,6 +576,11 @@ textarea:focus-visible {
   color: var(--muted);
   font: inherit;
   cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--ink);
+  background: var(--surface);
 }
 
 .tabs button.active {
@@ -799,17 +1028,113 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 899px) {
   .puzzle {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 600px) {
-  .topbar-right {
-    margin-left: 0;
+/* Solving a puzzle: the board fits the window height; the result sits next to it, or
+   right under it on narrow screens. */
+.puzzle-play {
+  /* --board-room is measured (useBoardRoom); 260px keeps the pieces legible. */
+  --board: clamp(260px, min(100vh - 220px, var(--board-room, 100vh)), 600px);
+  grid-template-columns: minmax(0, var(--board)) minmax(260px, 1fr);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "board head"
+    "board result"
+    "board extra";
+  row-gap: 0;
+}
+
+/* The header takes two rows here (see the top bar). */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .puzzle-play {
+    --board: clamp(260px, min(100vh - 270px, var(--board-room, 100vh)), 600px);
+  }
+}
+
+.puzzle-play .puzzle-head {
+  grid-area: head;
+}
+
+.puzzle-play .puzzle-board {
+  grid-area: board;
+}
+
+.puzzle-play .puzzle-result {
+  grid-area: result;
+}
+
+.puzzle-play .puzzle-extra {
+  grid-area: extra;
+}
+
+.puzzle-play .board {
+  max-width: var(--board);
+}
+
+.puzzle-head h1 {
+  margin-top: 0;
+}
+
+.puzzle-head p {
+  margin: 0 0 8px;
+}
+
+.puzzle-result {
+  scroll-margin: 8px;
+}
+
+.rated-warning {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 15px;
+}
+
+.board:focus {
+  outline: none;
+}
+
+.board:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+@media (max-width: 899px) {
+  .puzzle-play {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "head" "board" "result" "extra";
+    column-gap: 0;
+    justify-items: stretch;
+    max-width: 600px;
+    margin: 0 auto;
   }
 
+  .puzzle-play .board {
+    max-width: 100%;
+  }
+
+  .puzzle-head h1 {
+    margin-bottom: 4px;
+    font-size: 24px;
+  }
+
+  .puzzle-result .puzzle-status {
+    margin: 10px 0;
+  }
+
+  .puzzle-result .actions {
+    margin: 10px 0;
+  }
+}
+
+@media (max-width: 600px) {
   .details {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -1000,8 +1325,7 @@ textarea:focus-visible {
 
 /* Search (CLAUDE.md 7) */
 .header-search input {
-  width: 11rem;
-  padding: 0.35rem 0.6rem;
+  width: 10rem;
   font-size: 0.875rem;
 }
 .search-form {
@@ -1010,15 +1334,15 @@ textarea:focus-visible {
 .search-form input {
   width: 100%;
   max-width: 36rem;
-  font-size: 1rem;
-  padding: 0.6rem 0.8rem;
+  min-height: 44px;
 }
 .tab-count {
   margin-left: 0.4rem;
   padding: 0 0.4rem;
   border-radius: 999px;
   font-size: 0.75rem;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--line);
+  color: var(--ink);
 }
 .teacher-list {
   list-style: none;
@@ -1050,12 +1374,6 @@ textarea:focus-visible {
   border: 1px solid var(--line);
   font-size: 0.85rem;
 }
-@media (max-width: 720px) {
-  .header-search input {
-    width: 8rem;
-  }
-}
-
 /* Admin panel (CLAUDE.md 8) */
 .admin {
   display: grid;
@@ -1089,10 +1407,11 @@ textarea:focus-visible {
   text-decoration: none;
 }
 .admin-nav a:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--line);
 }
 .admin-nav a.active {
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--bg);
+  box-shadow: inset 3px 0 0 var(--accent);
   font-weight: 600;
 }
 .admin-filters {
@@ -1106,7 +1425,23 @@ textarea:focus-visible {
   margin: 0;
 }
 .admin-search {
-  min-width: 16rem;
+  width: min(24rem, 100%);
+}
+.table .cell-name {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+.table .cell-person {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+.users-table .badge + .badge,
+.cell-name .badge {
+  margin-left: 6px;
+}
+.th-sub {
+  display: block;
+  font-weight: 400;
 }
 .cell-actions {
   white-space: nowrap;
@@ -1114,8 +1449,10 @@ textarea:focus-visible {
 .cell-actions > * + * {
   margin-left: 6px;
 }
-.table tr.inactive td {
-  opacity: 0.6;
+/* Muted text instead of transparency keeps the contrast; the badge says "inactive". */
+.table tr.inactive td,
+.table tr.inactive strong {
+  color: var(--muted);
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -1181,20 +1518,10 @@ textarea:focus-visible {
   border-radius: 8px;
   background: var(--surface);
 }
-.admin-search {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-}
-
 /* Plans (6.9 stub) */
 .badge.premium {
-  color: #e0b84c;
-  border-color: #e0b84c;
+  color: var(--warn);
+  border-color: var(--warn);
 }
 .plan-grid {
   display: grid;
@@ -1234,4 +1561,103 @@ textarea:focus-visible {
 }
 .plan-card .button {
   align-self: flex-start;
+}
+
+/* Outdated results while new ones load (StaleGuard). */
+.stale-guard {
+  position: relative;
+}
+.stale-guard.is-stale > [inert] {
+  opacity: 0.55;
+}
+.stale-guard > .updating {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* A table wider than the screen scrolls on its own; the shaded edge says there is more. */
+.table-wrap {
+  background:
+    linear-gradient(to right, var(--bg) 40%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 40%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, rgb(127 127 127 / 0.4), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(127 127 127 / 0.4), transparent) right / 14px 100% no-repeat scroll;
+}
+
+/* Keep the student's name in view while the puzzle columns scroll. */
+.results-table th:first-child,
+.results-table td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+
+/* The sticky column must leave room for the results next to it: a long name wraps. */
+@media (max-width: 700px) {
+  .results-table .row-name {
+    display: inline-block;
+    width: max-content;
+    max-width: min(12rem, 34vw);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* On phones a row becomes a block: name first, labelled values, then the actions. The
+   header row stays for screen readers. */
+@media (max-width: 700px) {
+  .table.stack,
+  .table.stack tbody,
+  .table.stack tr,
+  .table.stack td {
+    display: block;
+  }
+
+  .table.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table.stack tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table.stack td {
+    min-width: 0;
+    max-width: none;
+    padding: 2px 4px;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table.stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .table.stack .cell-actions,
+  .table.stack .row-actions {
+    margin-top: 4px;
+  }
+}
+
+.not-found {
+  max-width: 560px;
 }

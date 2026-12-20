@@ -6,6 +6,7 @@ import { api } from "../../api/client.js";
 import { describeError } from "../../api/errors.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
+import LoadError from "../../components/LoadError.jsx";
 import FormField from "../../components/FormField.jsx";
 import { formatDateTime } from "../../utils/format.js";
 
@@ -22,11 +23,14 @@ export default function AdminUserFormPage() {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [revision, setRevision] = useState(0); // a repeat of a failed load
+  const retry = () => setRevision((value) => value + 1);
   const isSelf = Number(id) === me.id;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    setError(null);
     if (!id) return;
     api(`/admin/users/${id}/`, { signal })
       .then((user) => {
@@ -35,7 +39,7 @@ export default function AdminUserFormPage() {
       })
       .catch((err) => { if (!signal.aborted) setError(err); });
     return () => controller.abort();
-  }, [id]);
+  }, [id, revision]);
 
   const update = (name) => (event) =>
     setForm({ ...form, [name]: event.target.type === "checkbox" ? event.target.checked : event.target.value });
@@ -56,7 +60,7 @@ export default function AdminUserFormPage() {
   }
 
   const { form: formErrors, fields } = error ? describeError(error, t) : { form: [], fields: {} };
-  if (!form) return error ? <FormErrors messages={formErrors} /> : <p className="muted">{t("common.loading")}</p>;
+  if (!form) return error ? <LoadError error={error} onRetry={retry} /> : <p className="muted">{t("common.loading")}</p>;
 
   return (
     <section>

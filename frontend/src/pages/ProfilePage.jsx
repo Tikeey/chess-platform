@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -7,25 +7,20 @@ import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import FormField from "../components/FormField.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 import PasswordCard from "../components/PasswordCard.jsx";
 import { LANGUAGES } from "../i18n";
 import { formatDate } from "../utils/format.js";
 
 function TeacherRequestCard() {
   const { t, i18n } = useTranslation();
-  const [request, setRequest] = useState(undefined);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState({ form: [], fields: {} });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    api("/teacher-requests/mine/")
-      .then((data) => setRequest(data.request))
-      .catch((error) => {
-        setRequest(null);
-        setErrors(describeError(error, t));
-      });
-  }, [t]);
+  const mine = useLoad(() => api("/teacher-requests/mine/"), "mine");
+  const request = mine.data?.request;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -36,7 +31,7 @@ function TeacherRequestCard() {
         method: "POST",
         body: { message: message.trim() },
       });
-      setRequest(data.request);
+      mine.setData(data);
       setMessage("");
     } catch (error) {
       setErrors(describeError(error, t));
@@ -45,7 +40,15 @@ function TeacherRequestCard() {
     }
   }
 
-  if (request === undefined) return <p className="muted">{t("common.loading")}</p>;
+  if (!mine.data) {
+    if (!mine.error) return <p className="muted">{t("common.loading")}</p>;
+    return (
+      <div className="card">
+        <h2>{t("teacherRequest.title")}</h2>
+        <LoadError error={mine.error} onRetry={mine.reload} />
+      </div>
+    );
+  }
 
   const canApply = !request || request.status === "rejected";
 

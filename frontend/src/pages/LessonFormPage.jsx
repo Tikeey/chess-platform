@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
 import FormField from "../components/FormField.jsx";
 import Markdown from "../components/Markdown.jsx";
 import PuzzlePicker from "../components/PuzzlePicker.jsx";
@@ -22,10 +23,13 @@ export default function LessonFormPage() {
   const [mode, setMode] = useState("write");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [revision, setRevision] = useState(0); // a repeat of a failed load
+  const retry = () => setRevision((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    setError(null);
     if (id) {
       api(`/lessons/${id}/`, { signal })
         .then((lesson) => {
@@ -43,7 +47,7 @@ export default function LessonFormPage() {
         .catch((err) => { if (!signal.aborted) setError(err); });
     }
     return () => controller.abort();
-  }, [classId, id]);
+  }, [classId, id, revision]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });
 
@@ -73,7 +77,7 @@ export default function LessonFormPage() {
   if (!form) {
     return (
       <section>
-        <FormErrors messages={formErrors} />
+        <LoadError error={error} onRetry={retry} />
         {!error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
@@ -138,9 +142,12 @@ export default function LessonFormPage() {
                 aria-describedby="content-hint"
                 aria-invalid={Boolean(fields.content)}
               />
-              <p id="content-hint" className="hint">
-                {t("lessonForm.contentHint")} <code>{SAMPLE_FEN.split("\n").join(" ⏎ ")}</code>
-              </p>
+              <div id="content-hint" className="hint">
+                <p>{t("lessonForm.contentHint")}</p>
+                <pre className="code-sample">
+                  <code>{SAMPLE_FEN}</code>
+                </pre>
+              </div>
               {fields.content && <p className="field-error">{fields.content.join(" ")}</p>}
             </>
           ) : (

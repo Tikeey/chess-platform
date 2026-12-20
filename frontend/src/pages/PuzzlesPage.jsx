@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
 const STATUSES = ["all", "new", "started", "solved", "failed"];
@@ -24,22 +26,10 @@ export default function PuzzlesPage() {
   const [status, setStatus] = useState("all");
   const [level, setLevel] = useState("all");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams({ page, ...LEVELS[level] });
-    if (status !== "all") params.set("status", status);
-    let cancelled = false;
-    setData(null);
-    setError(null);
-    api(`/puzzles/?${params}`)
-      .then((result) => !cancelled && setData(result))
-      .catch((err) => !cancelled && setError(err));
-    return () => {
-      cancelled = true;
-    };
-  }, [status, level, page]);
+  const query = new URLSearchParams({ page, ...LEVELS[level] });
+  if (status !== "all") query.set("status", status);
+  const path = `/puzzles/?${query}`;
+  const { data, error, reload } = useLoad(() => api(path), path);
 
   function changeFilter(setter) {
     return (value) => {
@@ -49,7 +39,6 @@ export default function PuzzlesPage() {
   }
 
   const canCreate = user.role === "teacher" || user.role === "admin";
-  const errors = [...(error ? describeError(error, t).form : []), ...next.errors];
 
   return (
     <section>
@@ -101,7 +90,8 @@ export default function PuzzlesPage() {
         </label>
       </div>
 
-      <FormErrors messages={errors} />
+      <FormErrors messages={next.errors} />
+      <LoadError error={error} onRetry={reload} />
       {!data && !error && <p className="muted">{t("common.loading")}</p>}
       {data?.results.length === 0 && <p className="muted">{t("puzzles.empty")}</p>}
       {data?.results.length > 0 && (
@@ -119,7 +109,7 @@ export default function PuzzlesPage() {
                 {data.results.map((task) => (
                   <tr key={task.id}>
                     <td>
-                      <Link to={`/puzzles/${task.id}`}>{task.title}</Link>
+                      <Link to={`/puzzles/${task.id}`}>{puzzleTitle(task, t)}</Link>
                     </td>
                     <td>{task.difficulty}</td>
                     <td>

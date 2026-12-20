@@ -51,7 +51,7 @@ async function suite(browser, lang, scene) {
         errors.push(m.text().slice(0, 160));
     });
     p.on("response", (r) => {
-      if (r.status() < 500) return;
+      if (r.status() < 500 || r.headers()["x-e2e-injected"]) return; // ui.cjs fails loads on purpose
       if (scene === "network" && r.status() === 502 && /\/api\/(auth\/me|puzzles\/1)\/$/.test(r.url()))
         return;
       errors.push("HTTP " + r.status() + " " + r.url());
@@ -100,6 +100,8 @@ async function suite(browser, lang, scene) {
     return p;
   }
   async function move(p, uci) {
+    // The reply timer may run late under load. Wait until the board accepts input.
+    await see(p, '.puzzle-board[aria-busy="false"] .board');
     const square = (s) => p.locator('.board [data-square="' + s + '"]');
     await square(uci.slice(0, 2)).click();
     await square(uci.slice(2, 4)).click();
@@ -116,7 +118,6 @@ async function suite(browser, lang, scene) {
       const data = await (await response).json();
       assert.equal(data.correct, true, JSON.stringify(data));
       if (data.attempt.status === "solved") break;
-      await p.waitForTimeout(550);
     }
     await see(p, ".puzzle-status.solved");
   }
@@ -128,7 +129,7 @@ async function suite(browser, lang, scene) {
     await p.setViewportSize({ width: 1366, height: 820 });
   }
   try {
-    const page = scene === "admin" ? await login("admin") : null;
+    const page = ["admin", "ui", "refresh", "layout"].includes(scene) ? await login("admin") : null;
     await require("./" + scene + ".cjs")({
       page,
       tag,
@@ -175,12 +176,14 @@ async function suite(browser, lang, scene) {
 (async () => {
   const browser = await chromium.launch({ channel: "msedge" });
   try {
-    const selected = scenes.length ? scenes : ["student", "classroom", "network", "admin", "practice"];
-    await Promise.all(
-      selected.map(async (scene) => {
-        for (const lang of (process.argv[2] || "ru,kk,en").split(",")) await suite(browser, lang, scene);
-      }),
-    );
+    const selected = scenes.length ? scenes : ["student", "classroom", "network", "admin", "practice", "ui", "refresh", "layout"];
+    const inEveryLanguage = async (scene) => {
+      for (const lang of (process.argv[2] || "ru,kk,en").split(",")) await suite(browser, lang, scene);
+    };
+    // These share the admin account with "admin", and all of them switch its language.
+    const alone = ["ui", "refresh", "layout"];
+    await Promise.all(selected.filter((scene) => !alone.includes(scene)).map(inEveryLanguage));
+    for (const scene of alone) if (selected.includes(scene)) await inEveryLanguage(scene);
   } finally {
     await browser.close();
   }

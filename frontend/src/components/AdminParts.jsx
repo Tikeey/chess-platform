@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import useLoad from "../hooks/useLoad.js";
 
 const PAGE_SIZE = 20; // AdminPagination.page_size on the server
 
@@ -41,26 +42,23 @@ export function AdminLayout() {
 export function useAdminList(path, filterNames = []) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState(null);
-  const [errors, setErrors] = useState([]);
-  const key = params.toString();
+  const [errors, setErrors] = useState([]); // of a row action; loading errors are apart
+  const url = `${path}?${params}`;
+  const { data, stale, error: loadError, saved, reload, mutate } = useLoad(() => api(url), url, {
+    keepPrevious: true,
+  });
+  const [typing, setTyping] = useState(false); // the search box is ahead of the address
+  const [busy, setBusy] = useState(() => new Set()); // ids being deleted
 
-  const load = useCallback(() => {
-    let cancelled = false;
-    setErrors([]);
-    api(`${path}?${key}`)
-      .then((result) => !cancelled && setData(result))
-      .catch((error) => {
-        if (cancelled) return;
-        setData({ count: 0, results: [] });
-        setErrors(describeError(error, t).form);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [path, key, t]);
+  useEffect(() => setErrors([]), [url]);
 
-  useEffect(load, [load]);
+  // Deleting the last row of the last page leaves a page that no longer exists.
+  useEffect(() => {
+    if (loadError?.status !== 404 || !params.has("page")) return;
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    setParams(next, { replace: true });
+  }, [loadError, params, setParams]);
 
   function setFilter(name, value) {
     const next = new URLSearchParams(params);
@@ -74,12 +72,45 @@ export function useAdminList(path, filterNames = []) {
     ["q", ...filterNames].map((name) => [name, params.get(name) ?? ""]),
   );
   const page = Number(params.get("page") ?? 1) || 1;
-  return { data, errors, setErrors, reload: load, filters, setFilter, page };
+  // Deletes after a browser confirmation. The row leaves the list as soon as the server
+  // agrees, whether or not reading the list again works.
+  async function remove(id, deletePath, name) {
+    if (!window.confirm(t("admin.confirmDelete", { name }))) return;
+    setBusy((ids) => new Set(ids).add(id));
+    setErrors([]);
+    try {
+      await api(deletePath, { method: "DELETE" });
+      mutate((list) => {
+        const results = list.results.filter((row) => row.id !== id);
+        return { ...list, results, count: list.count - (list.results.length - results.length) };
+      }, { everywhere: true }); // the list may have been filtered again meanwhile
+    } catch (error) {
+      setErrors(describeError(error, t).form);
+    } finally {
+      setBusy((ids) => new Set([...ids].filter((other) => other !== id)));
+    }
+  }
+
+  return {
+    data,
+    stale: stale || typing,
+    loadError,
+    saved,
+    errors,
+    reload,
+    remove,
+    busy,
+    filters,
+    setFilter,
+    setTyping,
+    page,
+  };
 }
 
-export function AdminSearch({ value, onChange, placeholder }) {
+export function AdminSearch({ value, onChange, onPending, placeholder }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
+  useEffect(() => onPending?.(text.trim() !== value.trim()), [text, value, onPending]);
   useEffect(() => {
     if (text === value) return undefined;
     const timer = setTimeout(() => onChange(text.trim()), 300);
@@ -133,16 +164,4 @@ export function Pager({ data, page, onPage }) {
       </button>
     </div>
   );
-}
-
-// Deletes after a browser confirmation; returns true when something was deleted.
-export async function confirmDelete({ t, path, name, setErrors }) {
-  if (!window.confirm(t("admin.confirmDelete", { name }))) return false;
-  try {
-    await api(path, { method: "DELETE" });
-    return true;
-  } catch (error) {
-    setErrors(describeError(error, t).form);
-    return false;
-  }
 }

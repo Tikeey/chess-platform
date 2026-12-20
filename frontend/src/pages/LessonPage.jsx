@@ -4,24 +4,22 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import NotFoundRecord from "../components/NotFoundRecord.jsx";
+import useLoad from "../hooks/useLoad.js";
 import Markdown from "../components/Markdown.jsx";
 
 export default function LessonPage() {
   const { id } = useParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [lesson, setLesson] = useState(null);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // of an action
+  const load = useLoad(() => api(`/lessons/${id}/`), id);
+  const { data: lesson, setData: setLesson } = load;
 
-  useEffect(() => {
-    let active = true;
-    setLesson(null);
-    api(`/lessons/${id}/`)
-      .then((data) => active && setLesson(data))
-      .catch((err) => active && setError(err));
-    return () => { active = false; };
-  }, [id]);
+  useEffect(() => setError(null), [id]);
 
   async function markRead() {
     try {
@@ -43,10 +41,11 @@ export default function LessonPage() {
 
   const errors = error ? describeError(error, t).form : [];
   if (!lesson) {
+    if (load.error?.status === 404) return <NotFoundRecord kind="lesson" />;
     return (
       <section>
-        <FormErrors messages={errors} />
-        {!error && <p className="muted">{t("common.loading")}</p>}
+        <LoadError error={load.error} onRetry={load.reload} />
+        {!load.error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
   }
@@ -83,7 +82,7 @@ export default function LessonPage() {
           <ol className="lesson-list">
             {lesson.tasks.map((task) => (
               <li key={task.id}>
-                <Link to={`/puzzles/${task.id}?lesson=${lesson.id}`}>{task.title}</Link>
+                <Link to={`/puzzles/${task.id}?lesson=${lesson.id}`}>{puzzleTitle(task, t)}</Link>
                 <span className="muted small">
                   {t("puzzles.ratingLabel")}: {task.difficulty}
                 </span>

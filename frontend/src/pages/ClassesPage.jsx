@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ClassCard from "../components/ClassCard.jsx";
-import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 
 const SCOPES = ["mine", "public", "private"];
 
@@ -27,31 +27,25 @@ export default function ClassesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const scope = SCOPES.includes(params.get("tab")) ? params.get("tab") : null;
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
   const [code, setCode] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    setItems(null);
-    setError(null);
-    api(`/classes/?scope=${scope ?? "mine"}`)
-      .then((data) => {
-        if (cancelled) return;
-        // Somebody without classes starts at the catalog, not at an empty list.
-        if (!scope) setParams({ tab: data.length ? "mine" : "public" }, { replace: true });
-        else setItems(data);
-      })
-      .catch((err) => !cancelled && setError(err));
-    return () => {
-      cancelled = true;
-    };
-  }, [scope, setParams]);
+  const leaving = useRef(false); // the code was sent; the default tab must not override it
+  const { data: items, error, reload } = useLoad(
+    async (isCurrent) => {
+      const data = await api(`/classes/?scope=${scope ?? "mine"}`);
+      if (scope) return data;
+      // Somebody without classes starts at the catalog, not at an empty list.
+      if (isCurrent() && !leaving.current) setParams({ tab: data.length ? "mine" : "public" }, { replace: true });
+      return null;
+    },
+    scope ?? "auto",
+  );
 
   function handleJoin(event) {
     event.preventDefault();
     const clean = code.trim().toUpperCase();
-    if (clean) navigate(`/join/${encodeURIComponent(clean)}`);
+    if (!clean) return;
+    leaving.current = true;
+    navigate(`/join/${encodeURIComponent(clean)}`);
   }
 
   const canCreate = user.role === "teacher" || user.role === "admin";
@@ -113,7 +107,7 @@ export default function ClassesPage() {
         </div>
       )}
 
-      <FormErrors messages={error ? describeError(error, t).form : []} />
+      <LoadError error={error} onRetry={reload} />
       {!items && !error && <p className="muted">{t("common.loading")}</p>}
       {items?.length === 0 && (
         <p className="muted">{t(`classes.empty.${scope}`)}</p>

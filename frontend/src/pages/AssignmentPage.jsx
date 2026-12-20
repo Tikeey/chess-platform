@@ -4,21 +4,23 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import { DueDate, Progress, ResultBadge } from "../components/AssignmentParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import NotFoundRecord from "../components/NotFoundRecord.jsx";
+import useLoad from "../hooks/useLoad.js";
 import Markdown from "../components/Markdown.jsx";
 
 // The teacher's table: students in rows, puzzles in columns (CLAUDE.md demo item 6).
 function Results({ assignment }) {
   const { t } = useTranslation();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, error, reload } = useLoad(
+    () => api(`/assignments/${assignment.id}/results/`),
+    assignment.id,
+  );
 
-  useEffect(() => {
-    api(`/assignments/${assignment.id}/results/`).then(setData).catch(setError);
-  }, [assignment.id]);
-
-  if (error) return <FormErrors messages={describeError(error, t).form} />;
+  if (error) return <LoadError error={error} onRetry={reload} />;
   if (!data) return <p className="muted">{t("common.loading")}</p>;
   if (data.students.length === 0) return <p className="muted">{t("assignments.noStudents")}</p>;
 
@@ -31,7 +33,7 @@ function Results({ assignment }) {
               <th>{t("auth.username")}</th>
               <th>{t("profile.rating")}</th>
               {assignment.tasks.map((task, index) => (
-                <th key={task.id} className="center" title={task.title}>
+                <th key={task.id} className="center" title={puzzleTitle(task, t)}>
                   <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{index + 1}</Link>
                 </th>
               ))}
@@ -41,7 +43,9 @@ function Results({ assignment }) {
           <tbody>
             {data.students.map((row) => (
               <tr key={row.user.id}>
-                <td>{row.user.username}</td>
+                <td>
+                  <span className="row-name">{row.user.username}</span>
+                </td>
                 <td>{row.rating}</td>
                 {row.cells.map((cell, index) => (
                   <td key={assignment.tasks[index].id} className="center">
@@ -71,19 +75,17 @@ export default function AssignmentPage() {
   const { id } = useParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [assignment, setAssignment] = useState(null);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // of an action
+  const load = useLoad(() => api(`/assignments/${id}/`), id);
+  const assignment = load.data;
 
-  useEffect(() => {
-    setAssignment(null);
-    api(`/assignments/${id}/`).then(setAssignment).catch(setError);
-  }, [id]);
+  useEffect(() => setError(null), [id]);
 
   async function remove() {
     if (!window.confirm(t("assignments.deleteConfirm", { title: assignment.title }))) return;
     try {
       await api(`/assignments/${id}/`, { method: "DELETE" });
-      navigate(`/classes/${assignment.classroom.id}`);
+      navigate(`/classes/${assignment.classroom.id}?tab=assignments`);
     } catch (err) {
       setError(err);
     }
@@ -91,10 +93,11 @@ export default function AssignmentPage() {
 
   const errors = error ? describeError(error, t).form : [];
   if (!assignment) {
+    if (load.error?.status === 404) return <NotFoundRecord kind="assignment" />;
     return (
       <section>
-        <FormErrors messages={errors} />
-        {!error && <p className="muted">{t("common.loading")}</p>}
+        <LoadError error={load.error} onRetry={load.reload} />
+        {!load.error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
   }
@@ -104,7 +107,7 @@ export default function AssignmentPage() {
   return (
     <article className="assignment">
       <p className="muted">
-        <Link to={`/classes/${assignment.classroom.id}`}>← {assignment.classroom.title}</Link>
+        <Link to={`/classes/${assignment.classroom.id}?tab=assignments`}>← {assignment.classroom.title}</Link>
       </p>
       <div className="page-head">
         <h1>{assignment.title}</h1>
@@ -141,7 +144,7 @@ export default function AssignmentPage() {
         <ol className="lesson-list">
           {assignment.tasks.map((task) => (
             <li key={task.id}>
-              <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{task.title}</Link>
+              <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{puzzleTitle(task, t)}</Link>
               <span className="muted small">
                 {t("puzzles.ratingLabel")}: {task.difficulty}
               </span>

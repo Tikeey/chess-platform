@@ -7,6 +7,7 @@ import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
 import FormField from "../components/FormField.jsx";
 
 const EMPTY = { title: "", difficulty: "1200", position_fen: "", solution: "", themes: "" };
@@ -25,10 +26,13 @@ export default function PuzzleCreatePage() {
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [revision, setRevision] = useState(0); // a repeat of a failed load
+  const retry = () => setRevision((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    setError(null);
     if (!id) return;
     api(`${listPath}/${id}/`, { signal })
       .then((task) => {
@@ -43,7 +47,7 @@ export default function PuzzleCreatePage() {
       })
       .catch((err) => { if (!signal.aborted) setError(err); });
     return () => controller.abort();
-  }, [id, listPath]);
+  }, [id, listPath, revision]);
 
   const preview = useMemo(() => {
     try {
@@ -78,7 +82,7 @@ export default function PuzzleCreatePage() {
   }
 
   const { form: formErrors, fields } = error ? describeError(error, t) : { form: [], fields: {} };
-  if (!form) return error ? <FormErrors messages={formErrors} /> : <p className="muted">{t("common.loading")}</p>;
+  if (!form) return error ? <LoadError error={error} onRetry={retry} /> : <p className="muted">{t("common.loading")}</p>;
 
   return (
     <section>

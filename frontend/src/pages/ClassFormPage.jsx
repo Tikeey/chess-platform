@@ -6,6 +6,7 @@ import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
 import FormField from "../components/FormField.jsx";
 
 const LEVELS = ["", "beginner", "intermediate", "advanced"];
@@ -22,10 +23,13 @@ export default function ClassFormPage() {
   );
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [revision, setRevision] = useState(0); // a repeat of a failed load
+  const retry = () => setRevision((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    setError(null);
     if (!id) return;
     api(`/classes/${id}/`, { signal })
       .then((data) =>
@@ -33,7 +37,7 @@ export default function ClassFormPage() {
       )
       .catch((err) => { if (!signal.aborted) setError(err); });
     return () => controller.abort();
-  }, [id]);
+  }, [id, revision]);
 
   const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });
 
@@ -58,7 +62,7 @@ export default function ClassFormPage() {
   if (!form) {
     return (
       <section>
-        <FormErrors messages={formErrors} />
+        <LoadError error={error} onRetry={retry} />
         {!error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );

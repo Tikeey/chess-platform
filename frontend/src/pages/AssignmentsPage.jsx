@@ -1,26 +1,20 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
 import { AssignmentList } from "../components/AssignmentParts.jsx";
-import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 
 // Every assignment from my classes: what is still open first, then the past ones.
 export default function AssignmentsPage() {
   const { t } = useTranslation();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    api("/assignments/").then(setItems).catch(setError);
-  }, []);
+  const { data: items, error, reload } = useLoad(() => api("/assignments/"), "mine");
 
   if (!items) {
     return (
       <section>
         <h1>{t("assignments.title")}</h1>
-        <FormErrors messages={error ? describeError(error, t).form : []} />
+        <LoadError error={error} onRetry={reload} />
         {!error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );

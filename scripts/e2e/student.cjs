@@ -91,6 +91,7 @@ module.exports = async ({
   await fill(p, { current_password: password, new_password: password + "x" });
   await p.locator("form:has(#current_password) button").click();
   await see(p, ".alert.success");
+  await p.locator(".account-name").click(); // log out is in the account menu
   await btn(p, "auth.logout").click();
   await see(p, 'header a[href="/login"]');
   const again = await login(tag + "@example.com", password + "x");

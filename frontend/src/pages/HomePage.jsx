@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { AssignmentList } from "../components/AssignmentParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
 const MAX_ASSIGNMENTS = 3;
@@ -39,12 +39,7 @@ function GuestHome() {
 // What to do next: a student's unfinished homework, a teacher's current assignments.
 function NextAssignments() {
   const { t } = useTranslation();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    api("/assignments/").then(setItems).catch(setError);
-  }, []);
+  const { data: items, error, reload } = useLoad(() => api("/assignments/"), "mine");
 
   const todo = items?.filter((a) => (a.my_progress ? !a.my_progress.done : !a.overdue)) ?? [];
   // What can still be done on time first; then the overdue ones, the most recent first.
@@ -52,7 +47,7 @@ function NextAssignments() {
   return (
     <div className="card">
       <h2>{t("home.assignments")}</h2>
-      <FormErrors messages={error ? describeError(error, t).form : []} />
+      <LoadError error={error} onRetry={reload} />
       {!items && !error && <p className="muted">{t("common.loading")}</p>}
       {items && current.length === 0 && <p className="muted">{t("home.noAssignments")}</p>}
       {current.length > 0 && <AssignmentList assignments={current.slice(0, MAX_ASSIGNMENTS)} showClass />}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
@@ -9,6 +9,9 @@ import ClassLeaderboard from "../components/ClassLeaderboard.jsx";
 import { LockIcon } from "../components/ClassCard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import JoinPanel from "../components/JoinPanel.jsx";
+import LoadError from "../components/LoadError.jsx";
+import NotFoundRecord from "../components/NotFoundRecord.jsx";
+import useLoad from "../hooks/useLoad.js";
 import { formatDateTime } from "../utils/format.js";
 
 function InviteBox({ classroom, onChange, onError }) {
@@ -105,40 +108,32 @@ function Members({ classroom, onChanged }) {
   const isPrivate = classroom.type === "private";
   // A public course has no requests: everybody joins at once.
   const [filter, setFilter] = useState(isPrivate && classroom.pending_count > 0 ? "pending" : "approved");
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null); // of accept / decline / remove
+  const [busy, setBusy] = useState(() => new Set());
+  const path = `/classes/${classroom.id}/members/?status=${filter}`;
+  // A decision may finish after the teacher has already switched tabs.
+  const { data: items, error: loadError, saved, reload, mutate } = useLoad(() => api(path), path);
 
-  const [revision, setRevision] = useState(0);
-
-  useEffect(() => {
-    // A decision may finish after the teacher has already switched tabs.
-    let active = true;
-    setItems(null);
-    setError(null);
-    api(`/classes/${classroom.id}/members/?status=${filter}`)
-      .then((rows) => active && setItems(rows))
-      .catch((err) => active && setError(err));
-    return () => { active = false; };
-  }, [classroom.id, filter, revision]);
+  useEffect(() => setError(null), [path]);
 
   async function act(membership, action) {
     if (action === "remove" && !window.confirm(t("classes.removeConfirm", { name: membership.user.username }))) {
       return;
     }
-    setBusy(membership.id);
+    setBusy((ids) => new Set(ids).add(membership.id));
     setError(null);
     try {
       await api(
         action === "remove" ? `/memberships/${membership.id}/` : `/memberships/${membership.id}/${action}/`,
         { method: action === "remove" ? "DELETE" : "POST" },
       );
-      setRevision((value) => value + 1);
-      await onChanged();
+      // Every decision moves the person out of the list it was made in.
+      mutate((list) => list.filter((item) => item.id !== membership.id));
+      onChanged(membership.status, action);
     } catch (err) {
       setError(err);
     } finally {
-      setBusy(null);
+      setBusy((ids) => new Set([...ids].filter((other) => other !== membership.id)));
     }
   }
 
@@ -164,11 +159,12 @@ function Members({ classroom, onChanged }) {
         </div>
       )}
       <FormErrors messages={error ? describeError(error, t).form : []} />
-      {items === null && !error && <p className="muted">{t("common.loading")}</p>}
-      {items?.length === 0 && <p className="muted">{t("classes.noMembers")}</p>}
+      <LoadError error={loadError} onRetry={reload} saved={saved} />
+      {items === null && !loadError && <p className="muted">{t("common.loading")}</p>}
+      {items?.length === 0 && !loadError && <p className="muted">{t("classes.noMembers")}</p>}
       {items?.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>{t("auth.username")}</th>
@@ -182,9 +178,9 @@ function Members({ classroom, onChanged }) {
               {items.map((membership) => (
                 <tr key={membership.id}>
                   <td>{membership.user.username}</td>
-                  <td>{membership.user.rating}</td>
-                  <td>{t(`levels.${membership.user.level ?? "unknown"}`)}</td>
-                  <td className="nowrap">{formatDateTime(membership.created_at, i18n.language)}</td>
+                  <td data-label={t("profile.rating")}>{membership.user.rating}</td>
+                  <td data-label={t("profile.level")}>{t(`levels.${membership.user.level ?? "unknown"}`)}</td>
+                  <td data-label={t(isPrivate ? "classes.requested" : "classes.joined")} className="nowrap">{formatDateTime(membership.created_at, i18n.language)}</td>
                   {isPrivate && (
                     <td>
                       <div className="row-actions">
@@ -193,7 +189,7 @@ function Members({ classroom, onChanged }) {
                           <button
                             type="button"
                             className="button small"
-                            disabled={busy === membership.id}
+                            disabled={busy.has(membership.id)}
                             onClick={() => act(membership, "approve")}
                           >
                             {t("classes.accept")}
@@ -203,7 +199,7 @@ function Members({ classroom, onChanged }) {
                           <button
                             type="button"
                             className="button small danger"
-                            disabled={busy === membership.id}
+                            disabled={busy.has(membership.id)}
                             onClick={() => act(membership, "reject")}
                           >
                             {t("classes.decline")}
@@ -213,7 +209,7 @@ function Members({ classroom, onChanged }) {
                           <button
                             type="button"
                             className="button small danger"
-                            disabled={busy === membership.id}
+                            disabled={busy.has(membership.id)}
                             onClick={() => act(membership, "remove")}
                           >
                             {t("classes.remove")}
@@ -236,34 +232,23 @@ export default function ClassPage() {
   const { id } = useParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [classroom, setClassroom] = useState(null);
-  const [lessons, setLessons] = useState(null);
-  const [assignments, setAssignments] = useState(null);
-  const [tab, setTab] = useState("lessons");
-  const [error, setError] = useState(null);
+  const [params, setParams] = useSearchParams(); // ?tab=, so Back and reload keep it
+  const [error, setError] = useState(null); // of an action; each load has its own
   const [busy, setBusy] = useState(false);
+  const card = useLoad(() => api(`/classes/${id}/`), id);
+  const { data: classroom, setData: setClassroom } = card;
 
-  useEffect(() => {
-    let active = true;
-    setClassroom(null);
-    setLessons(null);
-    setAssignments(null);
-    setError(null);
-    api(`/classes/${id}/`)
-      .then((data) => active && setClassroom(data))
-      .catch((err) => active && setError(err));
-    return () => { active = false; };
-  }, [id]);
+  useEffect(() => setError(null), [id]);
 
   // An outsider gets only the card of a private class; load what is inside when it is open.
   // Assignments exist only in private classes.
   const isPrivate = classroom?.type === "private";
   const canOpen = classroom?.can_open;
-  useEffect(() => {
-    if (!canOpen) return;
-    api(`/classes/${id}/lessons/`).then(setLessons).catch(setError);
-    if (isPrivate) api(`/classes/${id}/assignments/`).then(setAssignments).catch(setError);
-  }, [id, isPrivate, canOpen]);
+  const lessons = useLoad(() => api(`/classes/${id}/lessons/`), canOpen ? id : null);
+  const assignments = useLoad(
+    () => api(`/classes/${id}/assignments/`),
+    canOpen && isPrivate ? id : null,
+  );
 
   async function run(action) {
     setBusy(true);
@@ -284,7 +269,13 @@ export default function ClassPage() {
     if (!window.confirm(t("classes.leaveConfirm"))) return;
     run(async () => {
       await api(`/classes/${id}/leave/`, { method: "POST" });
-      setClassroom(await api(`/classes/${id}/`)); // an ex-member of a private class sees its card
+      // Reading the card again is separate: an ex-member of a private class sees only that.
+      card.mutate((old) => ({
+        ...old,
+        my_status: null,
+        can_open: old.type === "public" || old.can_manage,
+        members_count: old.members_count - 1,
+      }));
     });
   };
 
@@ -296,12 +287,21 @@ export default function ClassPage() {
     });
   };
 
+  // Keep the counters in step with a decision even if the card cannot be read again.
+  const membersChanged = (status, action) =>
+    card.mutate((old) => ({
+      ...old,
+      pending_count: status === "pending" ? Math.max(0, old.pending_count - 1) : old.pending_count,
+      members_count: old.members_count + (action === "approve" ? 1 : action === "remove" ? -1 : 0),
+    }));
+
   const errors = error ? describeError(error, t).form : [];
   if (!classroom) {
+    if (card.error?.status === 404) return <NotFoundRecord kind="class" />;
     return (
       <section>
-        <FormErrors messages={errors} />
-        {!error && <p className="muted">{t("common.loading")}</p>}
+        <LoadError error={card.error} onRetry={card.reload} />
+        {!card.error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
   }
@@ -313,6 +313,9 @@ export default function ClassPage() {
     "leaderboard",
     ...(classroom.can_manage ? ["members"] : []),
   ];
+  // A tab the class or the user does not have falls back to the lessons.
+  const tab = tabs.includes(params.get("tab")) ? params.get("tab") : "lessons";
+  const selectTab = (value) => value !== tab && setParams(value === "lessons" ? {} : { tab: value });
 
   return (
     <section>
@@ -361,11 +364,17 @@ export default function ClassPage() {
       </p>
       {classroom.description && <p className="lead">{classroom.description}</p>}
       <FormErrors messages={errors} />
+      <LoadError error={card.error} onRetry={card.reload} saved={card.saved} />
 
-      {!canOpen && <JoinPanel classroom={classroom} onChange={setClassroom} />}
+      {!canOpen && <JoinPanel classroom={classroom} onSaved={card.mutate} onRefresh={card.reload} />}
 
       {classroom.can_manage && classroom.type === "private" && (
-        <InviteBox classroom={classroom} onChange={setClassroom} onError={setError} />
+        <InviteBox
+          classroom={classroom}
+          // Only the code is new here; the counters may have changed since this answer was made.
+          onChange={(fresh) => card.mutate((old) => ({ ...old, join_code: fresh.join_code }))}
+          onError={setError}
+        />
       )}
 
       {canOpen && (
@@ -377,7 +386,7 @@ export default function ClassPage() {
               role="tab"
               aria-selected={tab === value}
               className={tab === value ? "active" : ""}
-              onClick={() => setTab(value)}
+              onClick={() => selectTab(value)}
             >
               {t(`classes.tabs.${value}`)}
               {value === "members" && classroom.pending_count > 0 && (
@@ -397,7 +406,9 @@ export default function ClassPage() {
               </Link>
             </div>
           )}
-          {lessons ? <LessonList classroom={classroom} lessons={lessons} /> : <p className="muted">{t("common.loading")}</p>}
+          <LoadError error={lessons.error} onRetry={lessons.reload} />
+          {!lessons.data && !lessons.error && <p className="muted">{t("common.loading")}</p>}
+          {lessons.data && <LessonList classroom={classroom} lessons={lessons.data} />}
         </>
       )}
       {canOpen && tab === "assignments" && isPrivate && (
@@ -409,14 +420,19 @@ export default function ClassPage() {
               </Link>
             </div>
           )}
-          {assignments === null && <p className="muted">{t("common.loading")}</p>}
-          {assignments?.length === 0 && <p className="muted">{t("assignments.empty")}</p>}
-          {assignments?.length > 0 && <AssignmentList assignments={assignments} />}
+          <LoadError error={assignments.error} onRetry={assignments.reload} />
+          {!assignments.data && !assignments.error && <p className="muted">{t("common.loading")}</p>}
+          {assignments.data?.length === 0 && <p className="muted">{t("assignments.empty")}</p>}
+          {assignments.data?.length > 0 && <AssignmentList assignments={assignments.data} />}
         </>
       )}
       {canOpen && tab === "leaderboard" && <ClassLeaderboard classId={id} />}
       {tab === "members" && classroom.can_manage && (
-        <Members classroom={classroom} onChanged={() => api(`/classes/${id}/`).then(setClassroom)} />
+        <Members
+          key={id}
+          classroom={classroom}
+          onChanged={membersChanged}
+        />
       )}
     </section>
   );

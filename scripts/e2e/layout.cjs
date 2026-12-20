@@ -1,11 +1,11 @@
 // Regression checks and measurements for the adaptive layout (UI_FIXES_STAGE_2_2.md):
-// header and menu, board and result, promotion, class tabs, missing records, phone tables.
+// header, rail and menu, the home page (CLAUDE_DESIGN_01), board and result, promotion, class tabs, missing records, phone tables.
 // Uses the admin session from run.cjs and creates its own users, class and puzzle.
 const assert = require("node:assert/strict");
 
 const PROMOTION_FILE = { ru: "e", kk: "d", en: "c" }; // a teacher cannot create a duplicate
 
-module.exports = async ({ page, register, fresh, language, tag, lang, t, base, step, see, move, solve }) => {
+module.exports = async ({ password, fill, page, login, register, fresh, language, tag, lang, t, base, step, see, move, solve }) => {
   const url = (path) => base + path;
   const size = (p, width, height) => p.setViewportSize({ width, height });
   const box = (p, selector) => p.locator(selector).first().boundingBox();
@@ -65,7 +65,7 @@ module.exports = async ({ page, register, fresh, language, tag, lang, t, base, s
   const diagram = guest.locator(".guest-diagram");
   for (const scheme of ["light", "dark"]) {
     await guest.emulateMedia({ colorScheme: scheme });
-    for (const [width, h] of [[360, 800], [390, 844], [1366, 768], [1920, 1080]]) {
+    for (const [width, h] of [[320, 700], [359, 740], [360, 800], [390, 844], [768, 1024], [1024, 768], [1366, 768], [1920, 1080]]) {
       await size(guest, width, h);
       await guest.goto(url("/"));
       await guest.locator(".guest-diagram [data-square]").first().waitFor();
@@ -113,6 +113,7 @@ module.exports = async ({ page, register, fresh, language, tag, lang, t, base, s
     assert.deepEqual(icon, ["/favicon.svg", 200, "image/svg+xml", true]);
   }
   step("guest home and tab icon");
+  await require("./firstvisit.cjs")({ fresh, base, t, lang, tag, step, language, fill, password });
 
   const student = await register(tag);
   await size(student, 1366, 768);
@@ -134,6 +135,235 @@ module.exports = async ({ page, register, fresh, language, tag, lang, t, base, s
     }
   }
   step("header heights " + measured.join(", "));
+
+  // Pages that need the whole window keep the classic header, in one row on a laptop.
+  for (const path of ["/admin", "/puzzles/1", "/assignments/1", "/puzzles/new"]) {
+    await size(page, 1366, 768);
+    await page.goto(url(path));
+    await page.locator("main h1").waitFor();
+    assert.equal(await page.locator(".rail").count(), 0, `${lang}: a rail on ${path}`);
+    assert.ok((await height(page)) <= 70, `${lang}: classic header on ${path} is ${await height(page)}px`);
+  }
+
+  // Design 01: the rail or the menu, and nothing covered or pushed off the page.
+  const returning = await login("aigerim", "demo-student-2026");
+  const overlap = (a, b) =>
+    a && b && a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+  async function home(p, width, h) {
+    await size(p, width, h);
+    await p.goto(url("/"));
+    await p.locator(".club-hero").waitFor();
+    await p.waitForLoadState("networkidle");
+  }
+  const sizes = [[320, 700], [360, 800], [390, 844], [683, 384], [768, 1024], [899, 700], [900, 700], [1023, 768], [1024, 768], [1280, 640], [1366, 768], [1920, 1080]];
+  for (const colorScheme of ["light", "dark"]) {
+    for (const [p, who] of [[student, "new"], [returning, "returning"]]) {
+      await p.emulateMedia({ colorScheme });
+      for (const [width, h] of sizes) {
+        const where = `${who} home ${width}x${h} ${colorScheme}`;
+        await home(p, width, h);
+        await noOverflow(p, where);
+        assert.equal(await p.locator(".rail").count(), width >= 1024 ? 1 : 0, `${lang}: rail, ${where}`);
+        assert.equal(await p.locator(".menu-toggle").count(), width >= 1024 ? 0 : 1, `${lang}: menu, ${where}`);
+        const art = (await p.locator(".club-art img").isVisible()) ? await p.locator(".club-art img").boundingBox() : null;
+        for (const item of await p.locator(".club-hero-copy > *, .club-cta").all()) {
+          if (!(await item.isVisible())) continue;
+          assert.ok(await item.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${lang}: clipped text, ${where}`);
+          // The box of a line of text, not of the block around it.
+          const text = await item.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const { x, y, width, height } = range.getBoundingClientRect();
+            return { x, y, width, height };
+          });
+          assert.ok(!overlap(text, art), `${lang}: the picture covers "${await item.innerText()}", ${where}`);
+        }
+      }
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+  }
+  step("home at every width, both themes");
+
+  // A new student: the test leads, practice stays available, the level is not guessed.
+  await home(student, 360, 800);
+  for (const selector of [".club-cta", ".club-secondary"]) assert.ok((await bottom(student, selector)) <= 800, `${lang}: ${selector} needs scrolling`);
+  await home(student, 1366, 768);
+  assert.equal(await student.locator(".club-hero.is-placement a.club-cta").getAttribute("href"), "/onboarding");
+  assert.equal(await student.locator(".big-number").innerText(), "1500");
+  assert.ok((await student.locator(".club-level").innerText()).includes(t("levels.unknown")));
+  assert.equal(await student.locator(".rail a[aria-current=page]").getAttribute("href"), "/");
+  assert.equal(await student.locator('.rail a[href="/admin"]').count(), 0);
+  const attempts = [];
+  student.on("request", (r) => r.method() === "POST" && r.url().includes("/attempts/") && attempts.push(r.url()));
+  await button(student, "home.practice").click();
+  await student.locator(".rated-warning").waitFor();
+  assert.deepEqual(attempts, [], "opening a puzzle is not an attempt");
+
+  // A returning student: the action, the rating and the first assignment without scrolling.
+  await home(returning, 1366, 768);
+  assert.equal(await returning.locator(".club-hero.is-placement").count(), 0);
+  await returning.locator(".club-task").first().waitFor();
+  const fold = [];
+  for (const selector of [".club-cta", ".big-number", ".club-task"]) fold.push(await bottom(returning, selector));
+  assert.ok(fold.every((y) => y <= 768), `${lang}: below the fold at 1366x768: ${fold}`);
+  step(`above the fold: action ${fold[0]}, rating ${fold[1]}, first assignment ${fold[2]}`);
+
+  // The rail: keyboard order, search, and a resize that keeps the page.
+  await returning.locator(".rail .brand").focus();
+  const order = [];
+  for (let i = 0; i < 5; i++) {
+    await returning.keyboard.press("Tab");
+    order.push(await returning.evaluate(() => document.activeElement.getAttribute("href")));
+  }
+  assert.deepEqual(order, ["/", "/classes", "/assignments", "/puzzles", "/leaderboard"]);
+  await returning.locator("main").evaluate((el) => (el.dataset.kept = "yes"));
+  await size(returning, 1023, 768);
+  await returning.locator(".menu-toggle").click();
+  await size(returning, 1024, 768);
+  await returning.locator(".rail").waitFor();
+  assert.equal(await returning.locator("main").getAttribute("data-kept"), "yes", "a resize does not remount the page");
+  await size(returning, 1023, 768);
+  await returning.locator('.menu-toggle[aria-expanded="false"]').waitFor();
+  await size(returning, 1366, 768);
+  await returning.locator(".toolbar .header-search input").fill("chess");
+  await returning.keyboard.press("Enter");
+  await returning.waitForURL(url("/search?q=chess"));
+  await returning.locator("main .search-form").waitFor();
+  assert.equal(await returning.locator(".header-search").count(), 0, "one search field on the search page");
+
+  // D01-02: whole words in the brand and the hero heading; the cup beside its heading.
+  const broken = (p, selector) =>
+    p.locator(selector).evaluateAll((elements) =>
+      elements.flatMap((el) => {
+        if (el.getBoundingClientRect().width <= 2) return []; // visually hidden
+        const bad = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const match of node.textContent.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            const rects = [...range.getClientRects()];
+            const box = el.getBoundingClientRect();
+            if (new Set(rects.map((r) => Math.round(r.top))).size > 1 || rects.some((r) => r.right > box.right + 1))
+              bad.push(match[0]);
+          }
+        }
+        return bad;
+      }),
+    );
+  for (const colorScheme of ["light", "dark"]) {
+    for (const [p, who] of [[student, "new"], [returning, "returning"]]) {
+      await p.emulateMedia({ colorScheme });
+      for (const width of [320, 328, 360, 390, 1023, 1024, 1150, 1151, 1366]) {
+        const where = `${who} ${width} ${colorScheme}`;
+        await home(p, width, 800);
+        await noOverflow(p, where);
+        assert.deepEqual(await broken(p, "a.brand > span:last-child, .club-hero h2"), [], `${lang}: a word is split, ${where}`);
+        const brand = p.getByRole("link", { name: t("app.name"), exact: true });
+        assert.equal(await brand.count(), 1, `${lang}: the brand has no name, ${where}`);
+        const named = (await p.locator("a.brand > span:last-child").boundingBox()).width > 2;
+        assert.equal(named, width >= 360 || lang === "en", `${lang}: the brand text, ${where}`);
+        const controls = p.locator(".lang-switch button, .menu-toggle");
+        assert.equal(await controls.count(), width < 1024 ? 4 : 3);
+        for (const control of await controls.all()) {
+          const box = await control.boundingBox();
+          assert.ok(box && box.x >= 0 && box.x + box.width <= width, `${lang}: a control is off screen, ${where}`);
+        }
+        const cup = p.locator(".club-rating .club-card-head .icon");
+        if (await cup.isVisible()) {
+          const [icon, heading] = [await cup.boundingBox(), await box(p, ".club-rating h2")];
+          assert.ok(icon.x >= heading.x + heading.width - 1 && icon.y < heading.y + heading.height, `${lang}: the cup dropped, ${where}`);
+        }
+      }
+      // The brand can be reached and shows its focus.
+      for (const width of [320, 1366]) {
+        await home(p, width, 800);
+        await p.keyboard.press("Tab");
+        assert.ok(await p.locator("a.brand").evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle !== "none"), `${lang}: brand focus at ${width}`);
+      }
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+  }
+  step("brand words, controls and the rating cup");
+
+  // Contrast of the text on plain surfaces.
+  for (const colorScheme of ["light", "dark"]) {
+    await returning.emulateMedia({ colorScheme });
+    await home(returning, 1366, 768);
+    const low = await returning.evaluate(() => {
+      const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+      const light = (value) =>
+        rgb(value).slice(0, 3).map((c) => c / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+      const background = (el) => {
+        for (; el; el = el.parentElement) {
+          const colour = getComputedStyle(el).backgroundColor;
+          if (rgb(colour)[3] !== 0) return colour;
+        }
+        return getComputedStyle(document.body).backgroundColor;
+      };
+      const selectors = ".club-head .club-link, .club-rating h2, .club-elo, .club-level span:last-child, .club-task-name a, .club-task-name span, .club-task-due .due, .club-task-progress > span, .club-cta, .toolbar .account-user, .lang-switch button.active, .lang-switch button:not(.active)";
+      return [...document.querySelectorAll(selectors)]
+        .map((el) => {
+          const [a, b] = [light(getComputedStyle(el).color), light(background(el))].sort((x, y) => y - x);
+          return [el.className || el.tagName, Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100];
+        })
+        .filter(([, ratio]) => ratio < 4.5);
+    });
+    assert.deepEqual(low, [], `${lang}: low contrast in the ${colorScheme} theme`);
+  }
+  await returning.emulateMedia({ colorScheme: "light" });
+
+  // The assignments card: failure with retry, nothing to do, finished and empty classes.
+  const api = "**/api/assignments/";
+  const json = (body) => (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+  await returning.route(api, (route) => route.fulfill({ status: 500, headers: { "x-e2e-injected": "1" }, contentType: "text/plain", body: "boom" }));
+  await home(returning, 1366, 768);
+  await returning.locator(".club-tasks .load-error").waitFor();
+  assert.equal(await returning.getByText(t("home.noAssignments"), { exact: true }).count(), 0);
+  await returning.unroute(api);
+  await button(returning.locator(".club-tasks"), "common.retry").click();
+  await returning.locator(".club-task").first().waitFor();
+  await returning.route(api, json([]));
+  await home(returning, 1366, 768);
+  await returning.getByText(t("home.noAssignments"), { exact: true }).waitFor();
+  await returning.unroute(api);
+  const row = (id, progress, overdue = false) => ({
+    id, title: "Unbroken".repeat(12), due_at: "2030-01-01T10:00:00Z", overdue, tasks_count: 2,
+    classroom: { id: 1, title: "Unbroken".repeat(12) }, ...progress,
+  });
+  await returning.route(api, json([
+    row(1, { class_progress: { done: 2, students: 2 } }),
+    row(2, { class_progress: { done: 0, students: 0 } }),
+    row(3, { my_progress: { solved: 0, total: 0, done: false, late: false } }, true),
+    row(4, { class_progress: { done: 0, students: 2 } }),
+  ]));
+  for (const width of [320, 390, 1366]) {
+    await home(returning, width, 800);
+    await noOverflow(returning, `long assignment titles at ${width}`);
+  }
+  assert.equal(await returning.locator(".club-task").count(), 3, "at most three");
+  const rows = returning.locator(".club-task");
+  assert.equal(await rows.nth(0).getByRole("progressbar").getAttribute("aria-valuenow"), "2");
+  assert.equal(await rows.nth(1).getByRole("progressbar").count(), 0, "no students, no bar");
+  assert.ok((await rows.nth(1).innerText()).includes(t("assignments.noStudents")));
+  await returning.unroute(api);
+
+  // The next puzzle: one request for a double click, and words when nothing is left.
+  let asked = 0;
+  await returning.route("**/api/puzzles/next/", async (route) => {
+    asked++;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await json({ task: null, all_solved: false })(route);
+  });
+  await home(returning, 1366, 768);
+  await button(returning, "puzzles.next").dblclick();
+  await returning.getByText(t("puzzles.allTried"), { exact: true }).waitFor();
+  assert.equal(asked, 1, "a double click asks once");
+  await returning.unroute("**/api/puzzles/next/");
+  step("home states, rail and contrast");
 
   // The menu on a phone: closed content takes no focus; Escape and a link close it.
   await size(page, 390, 844);
@@ -275,6 +505,14 @@ module.exports = async ({ page, register, fresh, language, tag, lang, t, base, s
     limits.id,
   );
   for (const request of waiting) await post(page, `/memberships/${request.id}/approve/`);
+  for (const width of [320, 360, 900, 1024, 1366]) {
+    await size(extreme, width, 800);
+    await extreme.goto(url("/"));
+    await extreme.locator(".club-hero").waitFor();
+    await noOverflow(extreme, `home with 150 characters at ${width}`);
+    const name = await extreme.locator(".club-head h1").innerText();
+    assert.ok(name.includes(extremeName), `${lang}: the full name is not on the page`);
+  }
   const hidden = []; // report every width, then fail
   const all = [360, 390, 700, 701, 768, 1024, 1366];
   const first = (n) => Array.from({ length: n }, (_, i) => i + 1);
@@ -331,6 +569,8 @@ module.exports = async ({ page, register, fresh, language, tag, lang, t, base, s
     }
   }
   assert.deepEqual(hidden, [], `${lang}: results cannot be read`);
+
+  await require("./classpages.cjs")({ page, student: short, members: limits.id, post, url, size, noOverflow, t, lang, tag, step });
 
   // UI-12: promotion from the keyboard; cancelling sends nothing.
   const file = PROMOTION_FILE[lang];

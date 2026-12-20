@@ -45,6 +45,8 @@ test("localized header and admin navigation for every role", async (t) => {
       assert.ok(html.includes(i18n.t(`roles.${role}`)));
       assert.ok(html.includes(i18n.t("nav.assignments")));
       assert.equal(html.includes('href="/admin"'), role === "admin");
+      // The home page of a signed-in user has the side rail with the current page marked.
+      assert.ok(html.includes('class="rail"') && html.includes('aria-current="page"'));
     }
   }
 });

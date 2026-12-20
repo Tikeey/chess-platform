@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
-module.exports = async ({
+module.exports = async (scene) => {
+  const {
   register,
   tag,
   btn,
@@ -17,7 +18,7 @@ module.exports = async ({
   base,
   password,
   mobile,
-}) => {
+  } = scene;
   const guest = await fresh();
   await goto(guest, "/");
   await language(guest);
@@ -79,4 +80,5 @@ module.exports = async ({
   await see(p, "tbody .result-solved");
   assert.equal(await p.locator("tbody .result-solved").count(), 9);
   step("ten distinct rated tasks, next puzzle, calibration, solved filter");
+  await require("./placement.cjs")(scene);
 };

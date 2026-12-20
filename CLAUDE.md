@@ -1,15 +1,15 @@
 # CLAUDE.md — Chess Learning Platform (working title)
 
-This file is the single source of truth for the AI agent working on this project. Read it fully at the start of every session. Keep it up to date: when a decision is made, move it from **Open Questions** to the **Decision Log** (see the end of this file).
+Read this project specification fully each session. Start with section 3 and [the shared agent handoff](docs/agent-handoff.md). Move resolved questions to the Decision Log.
 
 ---
 
 ## 1. How to work with the user (read first)
 
-- The team is **two students plus you (the AI agent)**. The user will discuss project details with you directly, and one of your jobs is to **find and close the gaps** in this specification.
+- Two students own the project. Codex coordinates reviews. Claude Code is implementer A and the incoming agent is implementer B. Report gaps in this specification to the owner.
 - Section 13 (**Open Questions**) lists everything that is undecided. Before implementing anything that touches an open question, **stop and ask the user**. Offer 2–3 options with a recommendation, then record the answer in the Decision Log. Never silently invent behavior for an open question.
 - At the start of a session, check which open questions block the current task and ask about them first. Keep questions short and grouped.
-- Two students work in parallel, each with their own agent session. Read **Current status** in section 3 first; when a feature is finished, update it (branches, done, next) in the same commit.
+- During parallel work write separate stage reports. Codex updates shared status after review. Inspect the working tree before any Git operation.
 - If you notice a contradiction, a missing edge case, or a scope risk anywhere in this file, say so. Do not just comply.
 - Language: **chat with the user in Russian** unless they switch. **Code, comments, commit messages, docs and this file are in English.**
 - Do not choose or change the **tech stack** on your own (see section 9). Do not scaffold the project until the stack is confirmed.
@@ -54,7 +54,11 @@ This project is the final exam project for the course **Basics of Information Sy
 | Dec 19–20 | Full translation pass (ru / kk / en); slides and diagrams |
 | Dec 21 | Demo rehearsal, bug fixes, buffer |
 
-### Current status (update at the end of every work session)
+### Current status
+
+**Active handoff.** Design 01 through 03 passed review. Start from updated main. Claude Code takes Design 04 then 05. The incoming agent takes Design 06 on `codex/design-06-admin`, then the Design 07 search audit. Codex coordinates shared files and final checks. Read [docs/agent-handoff.md](docs/agent-handoff.md) before editing.
+
+### Earlier milestones
 
 **Interface stabilization, stage 2.1 (2026-12-20).** On `feature/ui-stabilization`, cut from `feature/translation-review` (PR #15, still open). Done: UI-01, 04, 05, 06, 10, 11, 15, 18 from `UI_UX_AUDIT.md`; details and remaining limits in `UI_FIXES_REPORT.md`, screenshots in `ui-audit-after/`. Codex accepted the visual part.
 
@@ -68,13 +72,15 @@ This project is the final exam project for the course **Basics of Information Sy
 
 **Guest polish 2.3 (2026-12-20).** Same branch: tab icon (UI-14), static diagram on the guest home page (R-01), more long-name checks, English rehearsal; details in `reports/UI_FIXES_STAGE_2_3.md`. Codex accepted 2.2.2 and 2.3 in full; no further interface fixes are needed. Both go into `main` through one PR from `feature/ui-results-followup`, merged by the user; do not reuse the branch afterwards.
 
-**Stage 2.4 (public launch with real users): not started.** It needs the user's separate agreement; no deploy, cloud resources or paid services before that.
+**Local exam demo (2026-12-20).** Next, rehearse in English on the exam computer using local Docker Compose. Verify offline startup with cached images and prepare a fresh assignment. Use an isolated test database for practice to preserve the demo account's first rated attempt.
+
+**Design 01, club dashboard (2026-12-20).** On `feature/club-dashboard` from `main` (PR #18): new palette and type, side rail on ordinary signed-in pages (from 1024px), new home page for new and returning students; no API or rule changes. Details in `reports/UI_DESIGN_01.md`. Codex accepted the concept; **Design 01.1** (home page while the placement test is running, brand wrapping) is in `reports/UI_DESIGN_01_1.md`. Codex accepted 01.1. **Design 02** (guest home, log in and sign up, placement test and result) is implemented on the same branch: `reports/UI_DESIGN_02.md`. Codex accepted the look and found two defects (invitation lost through the header links, error language); fixed in **Design 02.1**, `reports/UI_DESIGN_02_1.md`. Codex accepted Design 02.1.
 
 **Translation review (2026-12-20).** Codex and Claude Code reviewed all 555 UI strings in each of RU, KK and EN on `feature/translation-review`. All 15 Edge scenarios passed after fixing stale teacher request tabs and waiting for the board to accept moves. Placement failure messages were also checked in all three languages. The team can now review the wording in context. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
 
-Last updated: 2026-12-20 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+**Previous milestone (2026-12-20).** Class catalog, small logic fixes and password change completed.
 
-**Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
+**Branches.** The dashboard work follows PR #18. Use separate clean checkouts for parallel work. The owner handles merges unless explicitly delegated.
 
 **Merged on 2026-12-19 at the user’s request:** PR #14 (`feature/placement-integrity`) is in `main` at `e152f76`. The 15 Edge runs covered placement, practice, classrooms, network recovery and administration in RU/KK/EN. See PROJECT_REVIEW.md and scripts/e2e/README.md. Do not reuse the merged branch.
 
@@ -102,9 +108,9 @@ Last updated: 2026-12-20 (roadmap stage 1 done: class catalog, small logic fixes
 
 No new features after the evening of 2026-12-21, only fixes.
 
-**Next, in order (stage plan above):**
-1. Review the translation branch with the students and rehearse the exam with a fresh assignment.
-2. Overdue (was planned for 2026-12-18): re-check the frozen questions OQ-4, OQ-7, OQ-8 (reserve demo item 8: streak)
+**Next steps**
+1. Follow the parallel design assignments above, then rehearse in English with a fresh assignment on the local demo stack.
+2. Keep OQ-4, OQ-7 and OQ-8 frozen pending a separate product decision.
 
 **Known gaps and to-dos:**
 - Students should confirm Kazakh chess terms and report any wording corrections.
@@ -422,6 +428,8 @@ frontend/                 React (Vite)
   src/api/client.js       fetch wrapper: session cookie + X-CSRFToken
   src/hooks/useLoad.js    loading / data / error of one request; use it with components/LoadError.jsx (Retry)
   src/hooks/useDisclosure.js, useMediaQuery.js  header menus (Escape, outside click, navigation) and the narrow layout
+  src/hooks/useShell.js          side rail or top header; the full-width routes are listed here
+  src/assets/                    images bundled by Vite (the home page knight)
   src/hooks/useBoardRoom.js      measured height for the puzzle board
   src/components/ChessBoard.jsx  react-chessboard wrapper: drag or click to move, promotion picker
   src/components/Markdown.jsx    lesson content (react-markdown, no raw HTML); ```fen blocks become boards
@@ -560,6 +568,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-20 | The exam demo runs locally with Docker Compose. Public launch is deferred until the user explicitly reopens it. |
 | 2026-12-20 | Standardize UI terminology in section 6.8. Translate generic Lichess labels while preserving authored titles and identifiers. |
 | 2026-12-19 | Placement closes when the first rated attempt is created, even if the move request is interrupted. Warn before the move. Opening the board alone keeps placement available. Elo changes only at completion. |
 | 2026-12-06 | Roles: Student, Teacher, Admin, plus Guest with limited access |

@@ -1,17 +1,22 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0f1115);
-  --surface: light-dark(#f4f5f7, #181b22);
-  --ink: light-dark(#14161a, #e8eaef);
-  --muted: light-dark(#5b6170, #9aa1b2);
-  --line: light-dark(#dde0e6, #2a2f3a);
-  --accent: light-dark(#1f6f43, #5cc98a);
-  --accent-ink: light-dark(#ffffff, #0f1115);
+  --bg: light-dark(#f6f5ef, #0f1918);
+  --surface: light-dark(#fffefa, #182623);
+  --ink: light-dark(#192f29, #f4f4e9);
+  --muted: light-dark(#5b6b64, #b4c4ba);
+  --line: light-dark(#dce0d8, #344841);
+  --accent: light-dark(#16634b, #89dbb4);
+  --accent-ink: light-dark(#ffffff, #0f1918);
+  --wash: light-dark(#e5efe7, #25483c);
+  --gold: #ffe0a1;
+  --gold-ink: #143b2e;
   --ok: light-dark(#1f6f43, #5cc98a);
   --warn: light-dark(#8a5a00, #f2c14e);
   --error: light-dark(#b42318, #ff8a80);
-  --radius: 8px;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 10px;
+  --radius-card: 18px;
+  --display: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -35,7 +40,8 @@ a {
 }
 
 h1 {
-  font-size: clamp(28px, 4vw, 40px);
+  font-family: var(--display);
+  font-size: clamp(28px, 4vw, 38px);
   line-height: 1.1;
   margin: 0 0 12px;
 }
@@ -49,6 +55,7 @@ h1 {
   gap: 8px 16px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .brand {
@@ -63,11 +70,12 @@ h1 {
 
 .brand-mark {
   flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 11px 11px;
-  border: 1px solid var(--ink);
+  width: 24px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--gold-ink);
+  font: 19px/24px "Segoe UI Symbol", sans-serif;
+  text-align: center;
 }
 
 .nav {
@@ -89,7 +97,7 @@ h1 {
 
 .nav a.active {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--wash);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
@@ -129,7 +137,7 @@ h1 {
 
 .account-name:hover,
 .menu-toggle:hover {
-  background: var(--surface);
+  background: var(--wash);
 }
 
 /* The full name is in the menu and on the profile page. */
@@ -191,8 +199,8 @@ h1 {
 .lang-switch button {
   min-width: 40px;
   min-height: 36px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -201,9 +209,8 @@ h1 {
 }
 
 .lang-switch button.active {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Not wide enough for one row: the sections get a row of their own. */
@@ -326,7 +333,7 @@ h1 {
   margin-top: 24px;
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -800,7 +807,7 @@ input::placeholder {
   align-content: start;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
@@ -1259,33 +1266,113 @@ input::placeholder {
 
 .onboarding {
   max-width: 720px;
+  margin: 0 auto;
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 20px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.stages li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.stages li.current {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.step-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stages .done .step-mark,
+.onboarding-steps .done .step-mark {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.stages .current .step-mark,
+.onboarding-steps .current .step-mark {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+.onboarding-form .lead,
+.onboarding > .lead {
+  margin: 0;
 }
 
 .choice {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 8px;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
 .choice legend {
   margin-bottom: 8px;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .choice label {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 52px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
   cursor: pointer;
+}
+
+.choice input {
+  flex: none;
+  accent-color: var(--accent);
 }
 
 .choice label.selected {
   border-color: var(--accent);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.onboarding-rules {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--wash);
+  font-size: 14px;
+}
+
+.onboarding-progress {
+  margin: 14px 0 0;
+  font-weight: 700;
 }
 
 .onboarding-steps {
@@ -1300,23 +1387,73 @@ input::placeholder {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  min-height: 72px;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .onboarding-steps li.current {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.step-name {
+  display: grid;
+  flex: 1;
+  min-width: 8rem;
 }
 
 .onboarding-result {
+  padding: 24px;
   text-align: center;
+}
+
+.onboarding-result p {
+  margin: 0;
+}
+
+.result-level {
+  color: var(--gold);
+  font-size: 18px;
 }
 
 .big-number {
   margin: 4px 0;
   font-size: 48px;
   font-weight: 700;
+}
+
+.onboarding-result .big-number {
+  font-family: var(--display);
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.onboarding-courses {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.onboarding-courses li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.onboarding-courses p {
+  width: 100%;
+  margin: 0;
 }
 
 .onboarding-banner {
@@ -1675,26 +1812,127 @@ input::placeholder {
    come first. */
 .guest-home {
   display: grid;
-  gap: 24px;
+  gap: 20px;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.guest-intro h1,
+.guest-hero,
+.auth-art,
+.onboarding-result {
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(ellipse at 80% 65%, #246b52, transparent 55%),
+    linear-gradient(115deg, #123e30, #10543f);
+  color: #fffdf1;
+}
+
+.guest-hero {
+  display: grid;
+  gap: 24px;
+  padding: clamp(20px, 4vw, 44px);
+}
+
+.guest-eyebrow {
+  margin: 0 0 12px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.guest-intro h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 48px);
+  overflow-wrap: normal;
+}
+
 .guest-intro .lead {
-  margin-top: 0;
+  max-width: 30em;
+  margin: 14px 0 0;
+  color: #e2efe6;
+}
+
+.guest-intro .actions {
+  gap: 12px;
+  margin: 22px 0 0;
+}
+
+.guest-hero .button {
+  min-height: 46px;
+  padding: 0 24px;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-weight: 700;
+}
+
+.guest-hero .button.ghost {
+  border-color: #fff5d7;
+  background: transparent;
+  color: #fff5d7;
+}
+
+.guest-hero .button.ghost:hover:not(:disabled) {
+  background: rgba(255, 245, 215, 0.14);
+}
+
+.guest-hero a:focus-visible {
+  outline: 3px solid #fff3d2;
+  outline-offset: 3px;
 }
 
 .guest-diagram {
   justify-self: center;
   width: min(100%, 320px);
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(255, 224, 161, 0.22);
 }
 
 .guest-diagram .board {
   max-width: 100%;
 }
 
+.guest-features {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guest-features li {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.guest-features h2 {
+  margin: 12px 0 6px;
+  font-family: var(--display);
+  font-size: 19px;
+}
+
+.guest-features p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.feature-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--accent);
+}
+
 @media (min-width: 900px) {
-  .guest-home {
+  .guest-hero {
     grid-template-columns: minmax(0, 1fr) 360px;
     align-items: center;
     column-gap: 48px;
@@ -1703,8 +1941,1236 @@ input::placeholder {
   .guest-diagram {
     width: 100%;
   }
+}
 
-  .guest-home .class-grid {
+/* Log in and sign up */
+
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
+  gap: 20px;
+}
+
+.auth-card {
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.auth-card h1 {
+  font-size: clamp(26px, 4vw, 32px);
+  margin-bottom: 0;
+}
+
+.auth-card .form {
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.auth-card .button {
+  min-height: 46px;
+  font-weight: 700;
+}
+
+.auth-note {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--wash);
+  font-size: 14px;
+}
+
+.auth-switch {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.auth-art {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .auth {
+    grid-template-columns: minmax(0, 460px) minmax(0, 360px);
+    align-items: stretch;
+  }
+
+  .auth-art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 28px;
+  }
+
+  .auth-art img {
+    width: 200px;
+    max-width: 100%;
+  }
+
+  .auth-art ul {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .auth-art li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #e2efe6;
+  }
+
+  .auth-art .icon {
+    color: var(--gold);
+  }
+}
+
+.compact .brand-mark {
+  width: 32px;
+  border-radius: 9px;
+  font-size: 25px;
+  line-height: 32px;
+}
+
+.brand > span:last-child {
+  overflow-wrap: normal;
+}
+
+/* The smallest phones: the longer Russian and Kazakh words do not fit beside the controls,
+   so the mark alone is shown; the name stays as the accessible name of the link. */
+@media (max-width: 359px) {
+  html:not([lang="en"]) .compact .brand > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* The classic header of the full-width pages keeps one row on a laptop, also in Kazakh. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .topbar:not(.toolbar) {
+    column-gap: 10px;
+  }
+}
+
+/* Signed-in frame: the side rail and its toolbar (CLAUDE_DESIGN_01). */
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* Shown in the toolbar only; elsewhere the account button stays as it was. */
+.avatar {
+  display: none;
+}
+
+.app.with-rail {
+  --rail: 236px;
+  padding-left: var(--rail);
+}
+
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  isolation: isolate;
+  width: var(--rail);
+  padding: 0 16px 24px;
+  overflow-y: auto;
+  background: linear-gradient(160deg, #103e33, #0c2e26);
+  color: #f7f4df;
+}
+
+/* A fading chessboard at the bottom. */
+.rail::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 220px;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.05) 0 25%, transparent 0 50%) 0 0 / 96px 96px;
+  mask-image: linear-gradient(transparent, black);
+  pointer-events: none;
+}
+
+.rail .brand {
+  min-height: 100px;
+  padding: 0 4px;
+  gap: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.15);
+  color: inherit;
+  font: 700 17px/1.2 var(--display);
+}
+
+.rail .brand-mark {
+  width: 44px;
+  border-radius: 12px;
+  font-size: 34px;
+  line-height: 44px;
+}
+
+.rail .nav {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding-top: 22px;
+}
+
+.rail .nav a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 49px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  color: #e2eee7;
+  line-height: 1.25;
+}
+
+.rail .nav a:hover {
+  background: rgb(255 255 255 / 0.09);
+  color: #ffffff;
+}
+
+.rail .nav a.active {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 3px 0 var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.rail a:focus-visible {
+  outline-color: var(--gold);
+}
+
+.topbar.toolbar {
+  flex-wrap: nowrap;
+  min-height: 68px;
+  padding: 8px 3.7%;
+}
+
+.toolbar .topbar-right {
+  flex: 1;
+  gap: 20px;
+}
+
+.toolbar .header-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.toolbar .header-search input {
+  width: 100%;
+  max-width: 34rem;
+  border-color: transparent;
+  background: transparent;
+  font-size: 15px;
+}
+
+.toolbar .header-search input:hover {
+  border-color: var(--line);
+}
+
+/* Without the search (on /search) the controls stay on the right. */
+.toolbar .lang-switch {
+  margin-left: auto;
+}
+
+.lang-switch {
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.toolbar .account-name {
+  border-color: transparent;
+}
+
+/* Not the wash: the circle with the initial would disappear in it. */
+.toolbar .account-name:hover {
+  background: var(--bg);
+}
+
+.toolbar .avatar {
+  display: block;
+  width: 36px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 700;
+  line-height: 36px;
+}
+
+/* The rating has its own card; it is still in the account menu. */
+.toolbar .account-name .rating {
+  display: none;
+}
+
+@media (max-width: 1150px) {
+  .app.with-rail {
+    --rail: 207px;
+  }
+
+  .rail {
+    padding-inline: 10px;
+  }
+
+  .rail .brand {
+    padding: 0;
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  .rail .brand-mark {
+    width: 36px;
+    font-size: 28px;
+    line-height: 36px;
+  }
+}
+
+/* Home page of a logged-in user. Columns follow the room next to the rail, not the window. */
+.content:has(> .club-home) {
+  max-width: 1130px;
+  padding: 30px clamp(14px, 3.7%, 42px);
+}
+
+.club-home {
+  container: club / inline-size;
+}
+
+.club-home .card {
+  margin: 0;
+}
+
+.club-home h2 {
+  margin: 0;
+  font-family: var(--display);
+}
+
+.club-head,
+.club-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.club-head h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.club-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.club-link:hover {
+  text-decoration: underline;
+}
+
+.club-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(240px, 1fr);
+  gap: 20px;
+  margin: 22px 0 20px;
+}
+
+.club-hero {
+  container: hero / inline-size;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 270px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(ellipse at 80% 65%, #347e62, transparent 53%),
+    linear-gradient(115deg, #123e30, #10543f);
+  color: #fffdf1;
+}
+
+.club-hero-copy {
+  width: 60%;
+  padding: 28px 0 28px clamp(16px, 5cqi, 36px);
+}
+
+.club-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.club-hero h2 {
+  font-size: clamp(24px, 7cqi, 46px);
+  line-height: 1.12;
+}
+
+.club-hero-copy > p:not(.club-eyebrow) {
+  max-width: 340px;
+  margin: 10px 0 18px;
+  color: #e2efe6;
+}
+
+.club-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--gold);
+  color: var(--gold-ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.club-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.club-secondary {
+  display: block;
+  margin-top: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #fff5d7;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.club-cta:disabled,
+.club-secondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.club-hero a:focus-visible,
+.club-hero button:focus-visible {
+  outline: 3px solid #fff3d2;
+  outline-offset: 3px;
+}
+
+.club-hero .alert.error {
+  margin: 12px 0;
+  background: var(--surface);
+  color: var(--error);
+}
+
+.club-hero .club-hero-note {
+  margin-bottom: 0;
+}
+
+.club-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 40%;
+  pointer-events: none;
+}
+
+.club-art img {
+  position: absolute;
+  right: 5%;
+  bottom: 2%;
+  width: 90%;
+  height: 92%;
+  filter: drop-shadow(4px 8px 9px rgb(4 27 21 / 0.3));
+}
+
+.club-ring {
+  position: absolute;
+  top: 50%;
+  right: 11%;
+  width: 78%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(235 201 138 / 0.45);
+  border-radius: 50%;
+  box-shadow: 0 0 0 17px rgb(251 232 165 / 0.03), 0 0 0 18px rgb(235 201 138 / 0.2);
+  transform: translateY(-50%);
+}
+
+.club-floor {
+  position: absolute;
+  right: -12%;
+  bottom: -22%;
+  width: 155%;
+  height: 58%;
+  background: repeating-conic-gradient(#d3e2ae 0 25%, transparent 0 50%) 0 0 / 106px 102px;
+  mask-image: linear-gradient(90deg, transparent, black 55%);
+  opacity: 0.22;
+  transform: perspective(125px) rotateX(48deg) rotateZ(-12deg);
+}
+
+.club-rating {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.club-rating .club-card-head {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.club-rating h2 {
+  font-family: inherit;
+  font-size: 17px;
+}
+
+.club-rating .club-card-head .icon {
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.club-elo {
+  margin: 4px 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.club-elo .big-number {
+  margin: 0;
+  color: var(--ink);
+  font-size: 54px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+  line-height: 1.15;
+}
+
+.club-level {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.club-level > [aria-hidden] {
+  font: 20px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.club-rating .hint {
+  margin-top: 8px;
+}
+
+.club-rating > .club-link {
+  justify-content: space-between;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.card.club-tasks {
+  padding: 22px 28px 8px;
+}
+
+.club-tasks h2 {
+  font-size: 26px;
+}
+
+.club-task-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) minmax(0, 13rem) minmax(0, 11rem) 20px;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 82px;
+  padding: 12px 0;
+}
+
+.club-task + .club-task {
+  border-top: 1px solid var(--line);
+}
+
+.club-task-symbol {
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--accent);
+  font: 29px/46px "Segoe UI Symbol", sans-serif;
+  text-align: center;
+}
+
+.club-task-name {
+  overflow-wrap: anywhere;
+}
+
+/* The link covers the row, so there is one control and nothing nested. */
+.club-task-name a {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.club-task-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.club-task-name a:hover {
+  color: var(--accent);
+}
+
+.club-task-name a:focus-visible {
+  outline: none;
+}
+
+.club-task:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.club-task-name span,
+.club-task-due,
+.club-task-progress {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.club-task-due {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.club-task-due .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.club-task-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.club-task-progress .progress-bar {
+  min-width: 60px;
+}
+
+.club-task > .icon {
+  color: var(--accent);
+}
+
+@container club (max-width: 720px) {
+  .club-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin: 16px 0 14px;
+  }
+
+  .card.club-rating {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    gap: 2px 12px;
+    padding: 14px 18px;
+  }
+
+  .club-rating .club-card-head {
+    grid-area: 1 / 1;
+  }
+
+  .club-rating .club-card-head .icon {
+    display: none;
+  }
+
+  .club-rating h2 {
+    font-size: 14px;
+  }
+
+  .club-elo {
+    grid-area: 2 / 1;
+  }
+
+  .club-elo .big-number {
+    font-size: 34px;
+  }
+
+  .club-level {
+    grid-area: 1 / 2;
+    align-self: center;
+    font-size: 14px;
+  }
+
+  .club-rating .hint {
     grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .club-rating > .club-link {
+    grid-area: 2 / 2;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* A phone: the greeting and the link share a row. */
+@container club (max-width: 420px) {
+  .club-head h1 {
+    font-size: 22px;
+  }
+
+  .club-head .club-link {
+    font-size: 14px;
+  }
+
+  .club-head .icon {
+    display: none;
+  }
+}
+
+@container club (max-width: 640px) {
+  .card.club-tasks {
+    padding: 16px 15px 4px;
+  }
+
+  .club-tasks h2 {
+    font-size: 21px;
+  }
+
+  .club-task {
+    grid-template-columns: 35px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+
+  .club-task-symbol {
+    grid-area: 1 / 1 / span 2;
+    font-size: 24px;
+    line-height: 40px;
+  }
+
+  .club-task-name {
+    grid-area: 1 / 2 / auto / -1;
+  }
+
+  .club-task-name a {
+    font-size: 16px;
+  }
+
+  .club-task-due {
+    grid-area: 2 / 2;
+    gap: 5px;
+  }
+
+  .club-task-progress {
+    grid-area: 2 / 3;
+    justify-content: flex-end;
+    max-width: 9rem;
+  }
+
+  .club-task-progress .progress-bar {
+    flex: 0 0 56px;
+    min-width: 0;
+  }
+
+  .club-task > .icon {
+    display: none;
+  }
+}
+
+@container hero (max-width: 520px) {
+  .club-hero-copy {
+    width: 100%;
+    padding: 20px 16px;
+  }
+
+  .club-eyebrow {
+    font-size: 11px;
+  }
+
+  .club-hero-copy > h2,
+  .club-hero-copy > p:not(.club-eyebrow) {
+    max-width: 62%;
+  }
+
+  .club-hero h2 {
+    font-size: clamp(22px, 8.5cqi, 34px);
+  }
+
+  .club-hero-copy > p:not(.club-eyebrow) {
+    font-size: 14px;
+  }
+
+  .club-cta {
+    gap: 10px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  .club-art {
+    inset: auto -2% 0 auto;
+    width: 42%;
+    height: 82%;
+  }
+
+  /* The placement button is long: the picture sits beside the heading only, and the
+     explanation uses the whole width. */
+  .is-placement .club-hero-copy {
+    padding-block: 14px;
+  }
+
+  .is-placement .club-eyebrow {
+    margin-bottom: 8px;
+  }
+
+  /* Never lower than the picture, also with a one-line heading. */
+  .is-placement .club-hero-copy > h2 {
+    min-height: 66px;
+    max-width: 64%;
+    overflow-wrap: normal;
+    font-size: clamp(19px, 6cqi, 26px);
+  }
+
+  .is-placement .club-hero-copy > p:not(.club-eyebrow) {
+    max-width: none;
+    margin: 6px 0 12px;
+    line-height: 1.4;
+  }
+
+  .is-placement .club-secondary {
+    margin-top: 6px;
+  }
+
+  .is-placement .club-art {
+    top: 8px;
+    bottom: auto;
+    width: 34%;
+    height: 100px;
+  }
+
+  .is-placement .club-floor {
+    display: none;
+  }
+}
+
+/* A small phone: the button takes the width, the picture stays above it. */
+@container hero (max-width: 345px) {
+  .club-art {
+    top: 4%;
+    bottom: auto;
+    width: 38%;
+    height: 54%;
+  }
+}
+
+@container hero (max-width: 300px) {
+  .club-art {
+    display: none;
+  }
+
+  .club-hero-copy > h2,
+  .club-hero-copy > p:not(.club-eyebrow),
+  .is-placement .club-hero-copy > h2 {
+    min-height: 0;
+    max-width: none;
+  }
+}
+
+/* Design 03: classes, lessons and assignments. */
+.class-emblem {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #123e30, #246b52);
+  color: #ffe0a1;
+  font: 26px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.class-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.class-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+
+.class-card-head {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.class-card-title {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.class-card-title strong {
+  font-family: var(--display);
+  font-size: 19px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.class-card .badge,
+.class-facts .badge,
+.lesson-list .badge,
+.assignment-list .badge {
+  white-space: normal;
+}
+
+/* A wrapped status keeps soft corners instead of an oval. */
+.class-facts .badge,
+.lesson-list .badge {
+  border-radius: 12px;
+}
+
+.class-card-action {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: auto;
+  padding: 4px 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.class-card-action .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.join-strip {
+  margin-top: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.empty-state {
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-card);
+  color: var(--muted);
+}
+
+.class-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.class-head-body {
+  flex: 1;
+}
+
+.class-head h1,
+.class-head h2 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: clamp(24px, 3.5vw, 34px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.class-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+p.class-facts {
+  margin-bottom: 12px;
+}
+
+.class-facts li {
+  overflow-wrap: anywhere;
+}
+
+.class-description {
+  margin: 10px 0 0;
+  max-width: 65ch;
+}
+
+.class-head .actions {
+  margin: 14px 0 0;
+}
+
+.class-head .actions:empty {
+  display: none;
+}
+
+.join-page {
+  max-width: 720px;
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+
+.invite > div {
+  flex: 1 1 280px;
+}
+
+.invite .join-code {
+  margin-top: 0;
+}
+
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+.next-step p {
+  display: grid;
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.next-step strong {
+  overflow-wrap: anywhere;
+}
+
+.next-step.is-waiting {
+  border-left-color: var(--warn);
+}
+
+.next-step.is-complete {
+  border-left-color: var(--ok);
+}
+
+/* On the tinted panel the outline alone is too faint. */
+.next-step .button.ghost {
+  border-color: var(--accent);
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.lesson-group h3 {
+  font-family: var(--display);
+  font-size: 19px;
+  color: var(--ink);
+}
+
+/* Numbered rows: lessons of a class, puzzles of a lesson or an assignment. */
+.lesson-list {
+  padding-left: 0;
+  list-style: none;
+  counter-reset: item;
+}
+
+.lesson-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  counter-increment: item;
+}
+
+.lesson-list li::before {
+  content: counter(item);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lesson-list li > * + * {
+  margin-left: 0;
+}
+
+.lesson-list li > a {
+  flex: 1 1 10rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lesson h1,
+.assignment h1 {
+  overflow-wrap: anywhere;
+}
+
+.reading {
+  padding: 4px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.assignment-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.assignment-list li:hover {
+  border-color: var(--accent);
+}
+
+.assignment-list li.is-done:hover {
+  border-left-color: var(--ok);
+}
+
+.assignment-list li.is-overdue {
+  border-left: 4px solid var(--error);
+}
+
+.assignment-list a {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.assignment-list a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.assignment-list a:focus-visible {
+  outline: none;
+}
+
+.assignment-list a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.assignment-main {
+  flex: 1;
+}
+
+.assignment-list .progress-bar {
+  margin-top: 8px;
+}
+
+.assignment-list .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .class-head {
+    padding: 16px;
+  }
+
+  .class-head .class-emblem {
+    display: none;
+  }
+
+  .tabs button {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+
+  .reading {
+    padding: 2px 14px;
   }
 }

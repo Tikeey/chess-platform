@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+// Design 03: the card ahead of the lesson list points at the first unfinished lesson.
 module.exports = async ({
   register,
   tag,
@@ -34,12 +35,14 @@ module.exports = async ({
   const course = p.url();
   const lessons = await p.locator('a[href^="/lessons/"]').first();
   await lessons.waitFor();
-  const links = await p.locator('a[href^="/lessons/"]').evaluateAll((nodes) => nodes.map((n) => n.pathname));
+  const links = await p.locator('.lesson-list a[href^="/lessons/"]').evaluateAll((nodes) => nodes.map((n) => n.pathname));
+  assert.equal(await p.locator(".next-step a").getAttribute("href"), links[0]);
+  assert.equal(await p.locator(".lesson-list .result-solved").count(), 0);
   for (const link of links) {
     await goto(p, link);
     await see(p, "main h1");
     const tasks = await p
-      .locator('main a[href*="?lesson="]')
+      .locator('.lesson-list a[href*="?lesson="]')
       .evaluateAll((nodes) => nodes.map((n) => n.pathname + n.search));
     if (!tasks.length) {
       const read = p.locator("main button.button");
@@ -55,6 +58,9 @@ module.exports = async ({
   }
   await p.goto(course);
   await see(p, ".result-solved");
+  await see(p, ".next-step.is-complete");
+  assert.equal(await p.locator(".next-step a").count(), 0);
+  assert.equal(await p.locator(".lesson-list .result-solved").count(), links.length);
   await mobile(p);
   await btn(p, "classes.leave").click();
   await btn(p, "classes.joinCourse").waitFor();

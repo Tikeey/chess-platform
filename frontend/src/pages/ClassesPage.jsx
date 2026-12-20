@@ -66,7 +66,7 @@ export default function ClassesPage() {
         )}
       </div>
 
-      <form className="inline-form" onSubmit={handleJoin}>
+      <form className="inline-form join-strip" onSubmit={handleJoin}>
         <label htmlFor="join-code">{t("classes.joinByCode")}</label>
         <input
           id="join-code"
@@ -110,7 +110,7 @@ export default function ClassesPage() {
       <LoadError error={error} onRetry={reload} />
       {!items && !error && <p className="muted">{t("common.loading")}</p>}
       {items?.length === 0 && (
-        <p className="muted">{t(`classes.empty.${scope}`)}</p>
+        <p className="empty-state">{t(`classes.empty.${scope}`)}</p>
       )}
       <div className="class-grid">
         {sorted?.map((classroom) => (

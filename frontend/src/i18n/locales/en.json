@@ -33,11 +33,10 @@
     "save": "Save"
   },
   "home": {
-    "title": "Welcome",
+    "title": "Chess, step by step",
     "greeting": "Hello, {{name}}!",
     "solvePuzzles": "Solve puzzles",
     "myClasses": "My classes",
-    "progress": "Your progress",
     "assignments": "Assignments",
     "noAssignments": "You have no assignments to work on right now.",
     "allAssignments": "All assignments",
@@ -54,7 +53,19 @@
         "title": "Rating",
         "text": "Only your first attempt at each rated puzzle affects your rating. See how you compare with your classmates."
       }
-    }
+    },
+    "training": "Training",
+    "yourTurn": "Your move",
+    "turnText": "Solve a puzzle chosen for your rating.",
+    "placementEyebrow": "Placement test",
+    "practice": "Go to practice",
+    "yourRating": "Your rating",
+    "myProfile": "My profile",
+    "continueTest": "Continue placement test",
+    "continueTitle": "Finish your placement test",
+    "continueText": "Your three puzzles are saved. Practice opens after the test.",
+    "openTest": "Open the placement test",
+    "guestEyebrow": "Chess learning platform"
   },
   "auth": {
     "login": "Log in",
@@ -69,7 +80,9 @@
     "password": "Password",
     "passwordHint": "Use at least 8 characters, including at least one non-digit.",
     "noAccount": "No account yet?",
-    "haveAccount": "Already have an account?"
+    "haveAccount": "Already have an account?",
+    "inviteNote": "After this you’ll return to the class invite.",
+    "nextTest": "Next comes a short placement test. You can skip it."
   },
   "roles": {
     "student": "Student",
@@ -420,7 +433,13 @@
     "deleteConfirm": "Delete the lesson “{{title}}”?",
     "add": "Add lesson",
     "backToLesson": "Back to lesson",
-    "markRead": "Mark as read"
+    "markRead": "Mark as read",
+    "nextUp": "Up next",
+    "start": "Start lesson",
+    "continue": "Continue lesson",
+    "allDone": "All lessons completed",
+    "notDone": "Not completed",
+    "solveNext": "Solve next puzzle"
   },
   "classes": {
     "title": "Classes",
@@ -486,7 +505,16 @@
     "premiumBanner": {
       "title": "Premium is required to request access",
       "text": "With Premium, you can request to join any private class. The teacher reviews your request."
-    }
+    },
+    "card": {
+      "manage": "Manage class",
+      "open": "Open class",
+      "view": "View course",
+      "howToJoin": "How to join",
+      "viewRequest": "View request",
+      "ask": "Request access"
+    },
+    "reviewRequests": "Review requests"
   },
   "classForm": {
     "title": "Create class",
@@ -627,7 +655,14 @@
     "backToTest": "Back to test",
     "continue": "Continue test",
     "countsForStart": "This puzzle is part of the placement test. The result affects your starting rating.",
-    "testPuzzle": "placement test"
+    "testPuzzle": "placement test",
+    "stepsLabel": "Test progress",
+    "stepQuestions": "Questions",
+    "stepPuzzles": "Puzzles",
+    "stepResult": "Result",
+    "stepDone": "done",
+    "progress": "Finished: {{done}} of 3",
+    "later": "Up next"
   },
   "search": {
     "title": "Search",
@@ -647,7 +682,8 @@
     "more": "Showing {{shown}} of {{count}}. Try a more specific search.",
     "teacherRating": "Rating: {{rating}}",
     "teacherClasses": "Classes:",
-    "teacherNoClasses": "No classes yet."
+    "teacherNoClasses": "No classes yet.",
+    "railPlaceholder": "Search classes, puzzles and teachers"
   },
   "premium": {
     "title": "Plans",

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
+import ClassHead from "../components/ClassHead.jsx";
 import JoinPanel from "../components/JoinPanel.jsx";
 import LoadError from "../components/LoadError.jsx";
 import useLoad from "../hooks/useLoad.js";
@@ -17,7 +18,7 @@ export default function JoinPage() {
   );
 
   return (
-    <section className="narrow">
+    <section className="join-page">
       <h1>{t("join.title")}</h1>
       <LoadError error={error} onRetry={reload} saved={saved} />
       {!classroom && !error && <p className="muted">{t("common.loading")}</p>}
@@ -28,9 +29,7 @@ export default function JoinPage() {
       )}
       {classroom && (
         <>
-          <h2>{classroom.title}</h2>
-          <p className="muted">{t("classes.by", { name: classroom.owner.username })}</p>
-          {classroom.description && <p>{classroom.description}</p>}
+          <ClassHead classroom={classroom} level="h2" />
           <JoinPanel classroom={classroom} onSaved={mutate} onRefresh={reload} />
         </>
       )}

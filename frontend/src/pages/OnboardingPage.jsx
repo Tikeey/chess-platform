@@ -75,7 +75,7 @@ function Questionnaire({ state, onState }) {
         value={answers.goal}
         onChange={(goal) => setAnswers({ ...answers, goal })}
       />
-      <p className="muted">{t("onboarding.rules")}</p>
+      <p className="onboarding-rules">{t("onboarding.rules")}</p>
       <div className="actions">
         <button className="button" type="submit" disabled={!ready || busy}>
           {t("onboarding.start")}
@@ -90,23 +90,58 @@ function Questionnaire({ state, onState }) {
   );
 }
 
+// Where the student is: the questions, the three puzzles, the result.
+function Stages({ current }) {
+  const { t } = useTranslation();
+  return (
+    <ol className="stages" aria-label={t("onboarding.stepsLabel")}>
+      {["stepQuestions", "stepPuzzles", "stepResult"].map((key, index) => (
+        <li
+          key={key}
+          className={index < current ? "done" : index === current ? "current" : ""}
+          aria-current={index === current ? "step" : undefined}
+        >
+          <span className="step-mark" aria-hidden="true">
+            {index < current ? "✓" : index + 1}
+          </span>
+          {t(`onboarding.${key}`)}
+          {index < current && <span className="visually-hidden"> — {t("onboarding.stepDone")}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const finished = (task) => task.result === "solved" || task.result === "failed";
+
 function TestSteps({ test }) {
   const { t } = useTranslation();
-  const current = test.tasks.findIndex((task) => task.result === null || task.result === "in_progress");
+  const current = test.tasks.findIndex((task) => !finished(task));
   return (
     <>
       <p className="lead">{t("onboarding.testIntro")}</p>
+      <p className="onboarding-progress">
+        {t("onboarding.progress", { done: test.tasks.filter(finished).length })}
+      </p>
       <ol className="onboarding-steps">
         {test.tasks.map((task, index) => (
-          <li key={task.id} className={index === current ? "current" : ""}>
-            <span>{t("onboarding.puzzleN", { n: index + 1 })}</span>
-            <span className="muted small">
-              {t("puzzles.ratingLabel")}: {task.difficulty}
+          <li key={task.id} className={index === current ? "current" : finished(task) ? "done" : "upcoming"}>
+            <span className="step-mark" aria-hidden="true">
+              {index + 1}
+            </span>
+            <span className="step-name">
+              <strong>{t("onboarding.puzzleN", { n: index + 1 })}</strong>
+              <span className="muted small">
+                {t("puzzles.ratingLabel")}: {task.difficulty}
+              </span>
             </span>
             {task.result === "solved" && <span className="badge result-solved">{t("puzzles.result_solved")}</span>}
             {task.result === "failed" && <span className="badge result-failed">{t("puzzles.result_failed")}</span>}
+            {index > current && current >= 0 && !finished(task) && (
+              <span className="muted small">{t("onboarding.later")}</span>
+            )}
             {index === current && (
-              <Link className="button small" to={`/puzzles/${task.id}?onboarding=1`}>
+              <Link className="button" to={`/puzzles/${task.id}?onboarding=1`}>
                 {task.result === "in_progress" ? t("onboarding.resume") : t("onboarding.solve")}
               </Link>
             )}
@@ -123,33 +158,36 @@ function Result({ state }) {
   return (
     <>
       {test && (
-        <div className="card onboarding-result">
-          <p className="muted">{t("onboarding.resultMistakes", { count: test.mistakes })}</p>
+        <div className="onboarding-result">
           <p className="big-number">{test.initial_rating}</p>
-          <p>
+          <p className="result-level">
             {t("onboarding.resultLevel")}: <strong>{t(`levels.${test.level}`)}</strong>
           </p>
+          <p>{t("onboarding.resultMistakes", { count: test.mistakes })}</p>
         </div>
-      )}
-      {state.recommended.length > 0 && (
-        <>
-          <h2>{t("onboarding.recommended")}</h2>
-          <ul className="assignment-list">
-            {state.recommended.map((course) => (
-              <li key={course.id}>
-                <Link to={`/classes/${course.id}`}>{course.title}</Link>
-                {course.level && <span className="muted small"> · {t(`levels.${course.level}`)}</span>}
-                {course.description && <div className="muted small">{course.description}</div>}
-              </li>
-            ))}
-          </ul>
-        </>
       )}
       <div className="actions">
         <Link className="button" to="/puzzles">
           {t("home.solvePuzzles")}
         </Link>
+        <Link className="button ghost" to="/">
+          {t("nav.home")}
+        </Link>
       </div>
+      {state.recommended.length > 0 && (
+        <>
+          <h2>{t("onboarding.recommended")}</h2>
+          <ul className="onboarding-courses">
+            {state.recommended.map((course) => (
+              <li key={course.id}>
+                <Link to={`/classes/${course.id}`}>{course.title}</Link>
+                {course.level && <span className="muted small">{t(`levels.${course.level}`)}</span>}
+                {course.description && <p className="muted small">{course.description}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
@@ -181,9 +219,10 @@ export default function OnboardingPage() {
 
   const test = state.test;
   let body;
-  if (test?.status === "in_progress") body = <TestSteps test={test} />;
-  else if (test?.status === "completed") body = <Result state={state} />;
-  else if (state.can_start) body = <Questionnaire state={state} onState={apply} />;
+  let stage = null; // unknown: the test is not on offer
+  if (test?.status === "in_progress") [stage, body] = [1, <TestSteps test={test} />];
+  else if (test?.status === "completed") [stage, body] = [2, <Result state={state} />];
+  else if (state.can_start) [stage, body] = [0, <Questionnaire state={state} onState={apply} />];
   else
     body = (
       <>
@@ -195,6 +234,7 @@ export default function OnboardingPage() {
   return (
     <section className="onboarding">
       <h1>{test?.status === "completed" ? t("onboarding.resultTitle") : t("onboarding.title")}</h1>
+      {stage !== null && <Stages current={stage} />}
       {body}
     </section>
   );

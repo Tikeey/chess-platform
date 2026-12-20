@@ -26,7 +26,7 @@ export default function AssignmentsPage() {
   return (
     <section>
       <h1>{t("assignments.title")}</h1>
-      {items.length === 0 && <p className="muted">{t("assignments.noneMine")}</p>}
+      {items.length === 0 && <p className="empty-state">{t("assignments.noneMine")}</p>}
       {open.length > 0 && (
         <>
           <h2>{t("assignments.upcoming")}</h2>

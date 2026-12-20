@@ -1602,13 +1602,22 @@ input::placeholder {
   background: var(--bg);
 }
 
-/* The sticky column must leave room for the results next to it: a long name wraps. */
-@media (max-width: 700px) {
+/* The sticky column must leave room for the results next to it: a long name wraps within
+   a share of the table area (cqi), whatever the window width. Usernames reach 150 characters. */
+.results-wrap {
+  container-type: inline-size;
+}
+
+.results-table .row-name {
+  display: inline-block;
+  width: max-content;
+  max-width: 50cqi;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 700px) {
   .results-table .row-name {
-    display: inline-block;
-    width: max-content;
-    max-width: min(12rem, 34vw);
-    overflow-wrap: anywhere;
+    max-width: min(12rem, 37cqi);
   }
 }
 
@@ -1660,4 +1669,42 @@ input::placeholder {
 
 .not-found {
   max-width: 560px;
+}
+
+/* Guest home page only: the invitation next to a diagram; on narrow screens the actions
+   come first. */
+.guest-home {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.guest-intro h1,
+.guest-intro .lead {
+  margin-top: 0;
+}
+
+.guest-diagram {
+  justify-self: center;
+  width: min(100%, 320px);
+}
+
+.guest-diagram .board {
+  max-width: 100%;
+}
+
+@media (min-width: 900px) {
+  .guest-home {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: center;
+    column-gap: 48px;
+  }
+
+  .guest-diagram {
+    width: 100%;
+  }
+
+  .guest-home .class-grid {
+    grid-column: 1 / -1;
+  }
 }

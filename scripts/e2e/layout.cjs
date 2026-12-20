@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 
 const PROMOTION_FILE = { ru: "e", kk: "d", en: "c" }; // a teacher cannot create a duplicate
 
-module.exports = async ({ page, register, tag, lang, t, base, step, see, move, solve }) => {
+module.exports = async ({ page, register, fresh, language, tag, lang, t, base, step, see, move, solve }) => {
   const url = (path) => base + path;
   const size = (p, width, height) => p.setViewportSize({ width, height });
   const box = (p, selector) => p.locator(selector).first().boundingBox();
@@ -36,7 +36,89 @@ module.exports = async ({ page, register, tag, lang, t, base, step, see, move, s
     assert.ok(excess <= 1, `${lang}: ${where} overflows by ${excess}px`);
   }
 
+  // Scrolls to every cell after the name and counts the edges something else covers.
+  const coveredCells = (p) =>
+    p.locator(".results-table").evaluate((table) => {
+      let hidden = 0;
+      for (const tr of table.tBodies[0].rows) {
+        for (const cell of [...tr.cells].slice(1)) {
+          cell.scrollIntoView({ block: "center", inline: "end" });
+          const box = cell.getBoundingClientRect();
+          // Both edges: a partly covered cell cannot be read either.
+          for (const x of [box.left + 3, box.right - 3]) {
+            if (!cell.contains(document.elementFromPoint(x, box.top + box.height / 2))) hidden++;
+          }
+        }
+      }
+      return hidden;
+    });
+
+  // R-01, UI-14: the guest home page and the tab icon.
+  const guest = await fresh();
+  const written = [];
+  guest.on("request", (r) => r.url().includes("/api/") && r.method() !== "GET" && written.push(r.url()));
+  await guest.goto(url("/"));
+  await language(guest);
+  await guest.reload();
+  await see(guest, `html[lang=${lang}] .guest-home`); // the language stays
+  const actions = guest.locator(".guest-home .actions a");
+  const diagram = guest.locator(".guest-diagram");
+  for (const scheme of ["light", "dark"]) {
+    await guest.emulateMedia({ colorScheme: scheme });
+    for (const [width, h] of [[360, 800], [390, 844], [1366, 768], [1920, 1080]]) {
+      await size(guest, width, h);
+      await guest.goto(url("/"));
+      await guest.locator(".guest-diagram [data-square]").first().waitFor();
+      assert.equal(await actions.count(), 2);
+      const board = await diagram.boundingBox();
+      for (let i = 0; i < 2; i++) {
+        const link = await actions.nth(i).boundingBox();
+        assert.ok(link.y + link.height <= h, `${lang}: a guest action needs scrolling at ${width}`);
+        if (width < 900) assert.ok(link.y + link.height <= board.y, `${lang}: the diagram is before the actions`);
+        else assert.ok(link.x + link.width <= board.x, `${lang}: the actions are not beside the diagram`);
+      }
+      const a1 = await guest.locator('.guest-diagram [data-square="a1"]').boundingBox();
+      const h8 = await guest.locator('.guest-diagram [data-square="h8"]').boundingBox();
+      assert.ok(a1.y > h8.y && a1.x < h8.x, "White is at the bottom");
+      await noOverflow(guest, `guest home at ${width} ${scheme}`);
+    }
+  }
+  // The diagram takes no focus, no pointer and says nothing to a screen reader.
+  assert.equal(await diagram.getAttribute("aria-hidden"), "true");
+  assert.equal(await diagram.evaluate((el) => el.inert), true);
+  const e2 = await guest.locator('.guest-diagram [data-square="e2"]').boundingBox();
+  assert.equal(
+    await diagram.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [e2.x + e2.width / 2, e2.y + e2.height / 2]),
+    false,
+  );
+  const reached = [];
+  await guest.locator(".brand").focus();
+  for (let i = 0; i < 14; i++) {
+    await guest.keyboard.press("Tab");
+    reached.push(await guest.evaluate(() => (document.activeElement.closest(".guest-diagram") ? "diagram" : document.activeElement.closest(".guest-home") ? document.activeElement.getAttribute("href") : "")));
+  }
+  assert.ok(!reached.includes("diagram"), `${lang}: the diagram takes the focus`);
+  assert.ok(reached.includes("/register") && reached.includes("/login"));
+  assert.deepEqual(written, [], "the guest page only reads");
+  for (const path of ["/", "/classes/1"]) {
+    await guest.goto(url(path));
+    const icon = await guest.evaluate(async () => {
+      const link = document.querySelector('link[rel="icon"]');
+      const response = await fetch(link.href);
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+      return [new URL(link.href).pathname, response.status, response.headers.get("content-type"), image.width > 0];
+    });
+    assert.deepEqual(icon, ["/favicon.svg", 200, "image/svg+xml", true]);
+  }
+  step("guest home and tab icon");
+
   const student = await register(tag);
+  await size(student, 1366, 768);
+  await student.goto(url("/"));
+  await see(student, "main .big-number");
+  assert.equal(await student.locator(".guest-home, .guest-diagram").count(), 0, "a signed-in home is its own");
   const measured = [];
 
   // UI-02: a compact header for everybody.
@@ -137,22 +219,8 @@ module.exports = async ({ page, register, tag, lang, t, base, step, see, move, s
     await page.goto(url(`/assignments/${wide.id}`));
     await page.locator(".results-table tbody tr").nth(1).waitFor();
     await page.waitForTimeout(300);
-    const covered = await page.locator(".results-table").evaluate((table) => {
-      const hidden = [];
-      for (const tr of table.tBodies[0].rows) {
-        for (const cell of [...tr.cells].slice(1)) {
-          cell.scrollIntoView({ block: "center", inline: "end" });
-          const box = cell.getBoundingClientRect();
-          // Both edges: a partly covered cell cannot be read either.
-          for (const x of [box.left + 3, box.right - 3]) {
-            if (!cell.contains(document.elementFromPoint(x, box.top + box.height / 2)))
-              hidden.push(`row ${tr.rowIndex} cell ${cell.cellIndex}`);
-          }
-        }
-      }
-      return hidden;
-    });
-    assert.deepEqual(covered, [], `${lang}: results cannot be read at ${width}`);
+    const covered = await coveredCells(page);
+    assert.equal(covered, 0, `${lang}: results cannot be read at ${width}`);
     const names = await page.locator(".results-table tbody td:first-child").evaluateAll((cells) =>
       cells.map((cell) => {
         const inner = cell.firstElementChild ?? cell;
@@ -189,6 +257,80 @@ module.exports = async ({ page, register, tag, lang, t, base, step, see, move, s
       `phone ${width}x${h}: board bottom ${await bottom(student, ".puzzle-board .board")}, result ${Math.round(status.y)}-${Math.round(status.y + status.height)}, next bottom ${Math.round(nextBox.y + nextBox.height)}`,
     );
   }
+
+  // CR-05 at the longest username the server accepts, on every side of the breakpoints.
+  const extremeName = `student${tag}`.padEnd(150, "a");
+  const extreme = await fresh();
+  await extreme.goto(url("/register"));
+  await extreme.locator("#username").waitFor();
+  await extreme.evaluate(() => fetch("/api/csrf/"));
+  await post(extreme, "/auth/register/", { username: extremeName, email: `${tag}x@example.com`, password: "Test-only-45821!" });
+  const limits = await post(page, "/classes/", { title: `${tag} limits`, description: "Layout checks", type: "private" });
+  for (const p of [extreme, short]) {
+    if (p === extreme) await post(p, "/plan/upgrade/"); // the other one already has it
+    await post(p, `/join/${limits.join_code}/`);
+  }
+  const waiting = await page.evaluate(
+    (id) => fetch(`/api/classes/${id}/members/?status=pending`).then((r) => r.json()),
+    limits.id,
+  );
+  for (const request of waiting) await post(page, `/memberships/${request.id}/approve/`);
+  const hidden = []; // report every width, then fail
+  const all = [360, 390, 700, 701, 768, 1024, 1366];
+  const first = (n) => Array.from({ length: n }, (_, i) => i + 1);
+  // With one puzzle the spare width of the table goes to the name too, so the share of the
+  // area is only checked where the table has enough columns.
+  for (const [kind, tasks, widths, bounded] of [
+    ["ordinary", first(4), all, true],
+    ["wide", first(12), all, true],
+    ["single", first(1), [360, 701, 1366], false],
+    ["twenty", first(20), [360, 701, 1366], false],
+  ]) {
+    const assignment = await post(page, `/classes/${limits.id}/assignments/`, {
+      title: `${tag} ${kind}`,
+      description: "",
+      due_at: new Date(Date.now() + 7 * 864e5).toISOString(),
+      task_ids: tasks,
+    });
+    await size(page, 1366, 768);
+    await page.goto(url(`/assignments/${assignment.id}`));
+    await page.locator(".results-table tbody tr").nth(1).waitFor();
+    assert.equal(await page.locator(".results-table tbody tr").first().locator("td").count(), tasks.length + 3);
+    for (const width of widths) {
+      await size(page, width, 800);
+      await page.waitForTimeout(250);
+      const covered = await coveredCells(page);
+      if (covered) hidden.push(`${kind} ${width}: ${covered} cell edges`);
+      const rows = await page.locator(".results-table tbody tr").evaluateAll((trs) =>
+        trs.map((tr) => {
+          const cell = tr.cells[0];
+          const inner = cell.firstElementChild;
+          const wrap = tr.closest(".table-wrap");
+          wrap.scrollLeft = 0;
+          cell.scrollIntoView({ block: "center" });
+          const box = inner.getBoundingClientRect();
+          return {
+            text: cell.textContent,
+            column: Math.round(cell.getBoundingClientRect().width),
+            area: wrap.clientWidth,
+            row: Math.round(tr.getBoundingClientRect().height),
+            clipped: inner.scrollWidth - inner.clientWidth > 1,
+            onScreen: inner.contains(document.elementFromPoint(box.x + 3, box.y + 3)),
+          };
+        }),
+      );
+      const long = rows.find((r) => r.text === extremeName);
+      const normal = rows.find((r) => r.text === shortName);
+      assert.ok(long && normal, `${lang}: a student is missing at ${width}`);
+      assert.ok(!long.clipped && long.onScreen && normal.onScreen, `${lang}: a name cannot be read at ${width}`);
+      if (bounded && long.column > long.area * 0.65) hidden.push(`${kind} ${width}: name column ${long.column} of ${long.area}`);
+      if (long.row <= 70) hidden.push(`${kind} ${width}: 150 characters on one line`);
+      if (width >= 700) assert.ok(normal.row < 70, `${lang}: a short name wraps at ${width}`);
+      await noOverflow(page, `${kind} results at ${width}`);
+      step(`${kind} results ${width}: name column ${long.column} of ${long.area}, rows ${long.row}/${normal.row}`);
+    }
+  }
+  assert.deepEqual(hidden, [], `${lang}: results cannot be read`);
 
   // UI-12: promotion from the keyboard; cancelling sends nothing.
   const file = PROMOTION_FILE[lang];

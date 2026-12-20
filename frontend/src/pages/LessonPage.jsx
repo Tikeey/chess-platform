@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import FormErrors from "../components/FormErrors.jsx";
 import Markdown from "../components/Markdown.jsx";
 
@@ -83,7 +84,7 @@ export default function LessonPage() {
           <ol className="lesson-list">
             {lesson.tasks.map((task) => (
               <li key={task.id}>
-                <Link to={`/puzzles/${task.id}?lesson=${lesson.id}`}>{task.title}</Link>
+                <Link to={`/puzzles/${task.id}?lesson=${lesson.id}`}>{puzzleTitle(task, t)}</Link>
                 <span className="muted small">
                   {t("puzzles.ratingLabel")}: {task.difficulty}
                 </span>

@@ -31,6 +31,7 @@ module.exports = async ({
   await p.waitForURL(base + "/");
   await p.locator('nav a[href="/puzzles"]').click();
   await see(p, "tbody tr");
+  assert.ok((await p.locator("tbody a").first().innerText()).startsWith(t("puzzles.puzzle") + " #"));
   const first = await p.locator("tbody a").first().getAttribute("href");
   await btn(p, "common.next").click();
   await p.locator(".pager button").first().and(p.locator(":enabled")).waitFor();
@@ -41,6 +42,7 @@ module.exports = async ({
   assert.ok((await p.locator("tbody td:nth-child(2)").allInnerTexts()).every((x) => Number(x) < 1200));
   await goto(p, "/puzzles/1");
   await see(p, "[role=note]");
+  assert.ok((await p.locator(".puzzle h1").innerText()).startsWith(t("puzzles.puzzle") + " #"));
   await move(p, "f8f7");
   await see(p, ".puzzle-status.failed");
   await btn(p, "puzzles.showSolution").click();

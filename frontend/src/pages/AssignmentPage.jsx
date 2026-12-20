@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import { DueDate, Progress, ResultBadge } from "../components/AssignmentParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import Markdown from "../components/Markdown.jsx";
@@ -31,7 +32,7 @@ function Results({ assignment }) {
               <th>{t("auth.username")}</th>
               <th>{t("profile.rating")}</th>
               {assignment.tasks.map((task, index) => (
-                <th key={task.id} className="center" title={task.title}>
+                <th key={task.id} className="center" title={puzzleTitle(task, t)}>
                   <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{index + 1}</Link>
                 </th>
               ))}
@@ -141,7 +142,7 @@ export default function AssignmentPage() {
         <ol className="lesson-list">
           {assignment.tasks.map((task) => (
             <li key={task.id}>
-              <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{task.title}</Link>
+              <Link to={`/puzzles/${task.id}?assignment=${assignment.id}`}>{puzzleTitle(task, t)}</Link>
               <span className="muted small">
                 {t("puzzles.ratingLabel")}: {task.difficulty}
               </span>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
@@ -119,7 +120,7 @@ export default function PuzzlesPage() {
                 {data.results.map((task) => (
                   <tr key={task.id}>
                     <td>
-                      <Link to={`/puzzles/${task.id}`}>{task.title}</Link>
+                      <Link to={`/puzzles/${task.id}`}>{puzzleTitle(task, t)}</Link>
                     </td>
                     <td>{task.difficulty}</td>
                     <td>

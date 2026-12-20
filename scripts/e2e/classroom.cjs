@@ -27,6 +27,8 @@ module.exports = async ({
   await see(p, ".puzzle-status.solved");
   await goto(p, "/puzzles/mine");
   const own = p.locator("tbody tr").filter({ hasText: tag });
+  await own.waitFor();
+  await mobile(p);
   await own.locator('a[href^="/puzzles/mine/"]').click();
   await fill(p, { title: tag + " edited" });
   await submit(p);

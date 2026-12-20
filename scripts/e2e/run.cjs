@@ -100,6 +100,8 @@ async function suite(browser, lang, scene) {
     return p;
   }
   async function move(p, uci) {
+    // The reply timer may run late under load. Wait until the board accepts input.
+    await see(p, '.puzzle-board[aria-busy="false"] .board');
     const square = (s) => p.locator('.board [data-square="' + s + '"]');
     await square(uci.slice(0, 2)).click();
     await square(uci.slice(2, 4)).click();
@@ -116,7 +118,6 @@ async function suite(browser, lang, scene) {
       const data = await (await response).json();
       assert.equal(data.correct, true, JSON.stringify(data));
       if (data.attempt.status === "solved") break;
-      await p.waitForTimeout(550);
     }
     await see(p, ".puzzle-status.solved");
   }

@@ -6,6 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { timedApi as api } from "../api/client.js";
 import { recoverMove } from "../api/recoverMove.js";
 import { describeError } from "../api/errors.js";
+import { puzzleTitle } from "../utils/format.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
@@ -202,7 +203,7 @@ export default function PuzzlePage() {
 
   return (
     <section className="puzzle">
-      <div className="puzzle-board">
+      <div className="puzzle-board" aria-busy={busy}>
         {!attempt && rated && task.placement_available && (
           <p role="note">
             {t("onboarding.ratedWarning")} <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
@@ -230,7 +231,7 @@ export default function PuzzlePage() {
             <Link to="/puzzles">← {t("puzzles.backToList")}</Link>
           )}
         </p>
-        <h1>{task.title}</h1>
+        <h1>{puzzleTitle(task, t)}</h1>
         <p className="muted">
           {t("puzzles.ratingLabel")}: {task.difficulty} ·{" "}
           {onboarding ? t("onboarding.testPuzzle") : rated ? t("puzzles.rated") : unratedLabel}
@@ -255,7 +256,7 @@ export default function PuzzlePage() {
           {status === "failed" && !steps && (
             <>
               <strong>{t("puzzles.failed")}</strong>
-              <p>{t("puzzles.failedText")}</p>
+              {!onboarding && <p>{t("puzzles.failedText")}</p>}
               {task.solution === "in_assignment" && <p>{t("puzzles.solutionLater")}</p>}
             </>
           )}

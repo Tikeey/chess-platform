@@ -56,13 +56,13 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
-**Joint stabilization (PR #14, 2026-12-19).** Codex and Claude Code completed the browser rehearsal. All 15 Edge runs passed on a fresh isolated stack (student, practice, classroom, network and admin in RU/KK/EN). See PROJECT_REVIEW.md and scripts/e2e/README.md. Next: team review of PR #14 and translations. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
+**Translation review (2026-12-20).** Codex and Claude Code reviewed all 555 UI strings in each of RU, KK and EN on `feature/translation-review`. All 15 Edge scenarios passed after fixing stale teacher request tabs and waiting for the board to accept moves. Placement failure messages were also checked in all three languages. The team can now review the wording in context. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
 
-Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
+Last updated: 2026-12-20 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
 
 **Branches:** everything built so far is merged into `main` (PR #1 scaffolding, #2 auth, #3 puzzles, classes, lessons, rating, #4 status section, #5 assignments, #6 leaderboards, #7 onboarding, #8 search, #9 admin panel, #10 premium stub, #11 status, #12 persistent database and review fixes, #13 class catalog). The old `feature/*` branches are finished; do not commit to them. Start every new feature on a new branch from an up-to-date `main` (`git switch main`, `git pull`, `git switch -c feature/<name>`) and open a PR back into `main`. The user merges PRs, never the agent (unless the user explicitly asks the agent to merge).
 
-**Review branch:** `feature/placement-integrity` from `f543cc1`. Placement integrity, move recovery, stale form and membership responses, skip navigation, retry board reset, localized labels and offline startup fixes. The user merges PRs.
+**Merged on 2026-12-19 at the user’s request:** PR #14 (`feature/placement-integrity`) is in `main` at `e152f76`. The 15 Edge runs covered placement, practice, classrooms, network recovery and administration in RU/KK/EN. See PROJECT_REVIEW.md and scripts/e2e/README.md. Do not reuse the merged branch.
 
 **Done (demo items from section 5):**
 - 1 Registration, login, roles, teacher request: done
@@ -75,7 +75,7 @@ Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes
 - Search over classes, puzzles and teachers (`/search`, box in the header): done
 - Admin panel (`/admin`): overview, users, classes, lessons, puzzles, teacher requests: done
 - Paid-part stub: Free / Premium plans with a demo upgrade (`/premium`); private classes need Premium to join: done
-- Multilanguage: every page so far is in ru / kk / en (kk is a draft, see below)
+- Multilanguage: all three UI dictionaries reviewed. Lesson content and authored puzzle titles remain in English (6.8).
 
 **Roadmap (proposed to the user 2026-12-19; only stage 1 is approved, ask before each next one):**
 1. Class catalog with visible private classes, small logic fixes, password change: **done**
@@ -89,11 +89,11 @@ Last updated: 2026-12-19 (roadmap stage 1 done: class catalog, small logic fixes
 No new features after the evening of 2026-12-21, only fixes.
 
 **Next, in order (stage plan above):**
-1. Full translation pass (ru / kk / en) with the students' corrections
+1. Review the translation branch with the students and rehearse the exam with a fresh assignment.
 2. Overdue (was planned for 2026-12-18): re-check the frozen questions OQ-4, OQ-7, OQ-8 (reserve demo item 8: streak)
 
 **Known gaps and to-dos:**
-- Kazakh (and Russian) strings are AI drafts; the students review them and report corrections.
+- Students should confirm Kazakh chess terms and report any wording corrections.
 - Not built: QR codes, class materials (files), announcements, guest mode (Phase 2).
 - No CI; run the backend tests and `npm run check:i18n` before every commit.
 - After pulling: `docker compose up -d --build` (migrations run on start). **Never run `seed_demo --reset`, `flush` or `docker compose down -v` on the user's database unless the user asks for exactly that** (section 11, Database).
@@ -285,6 +285,7 @@ The logic must be well thought out. Points to design and agree on before impleme
 ### 6.8 Languages
 - The **interface** is available in **Russian, Kazakh and English**. No hardcoded UI strings: use translation keys and per-language files. A language switcher must be visible, and the choice is saved in the user profile.
 - **Lessons and tasks content** is in English only (Lichess puzzles + team-written lessons, see 6.3). Content translation is not needed now. Puzzle theme names may be translated through UI keys.
+- UI glossary (EN / RU / KK). Student / ученик / оқушы, public course / открытый курс / ашық курс, private class / закрытый класс / жабық сынып, puzzle / задача / есеп, assignment / задание / тапсырма, move / ход / жүріс, attempt / попытка / талпыныс, placement test / вступительный тест / кіріспе тест. Keep Free and Premium as plan names.
 
 ### 6.9 Paid part (STUB)
 - Private classes with teachers are the paid product, but there is **no real payment**.
@@ -408,7 +409,7 @@ frontend/                 React (Vite)
   src/components/ChessBoard.jsx  react-chessboard wrapper: drag or click to move, promotion picker
   src/components/Markdown.jsx    lesson content (react-markdown, no raw HTML); ```fen blocks become boards
   src/components/, src/pages/
-  scripts/check-i18n.mjs  fails if the three locale files have different keys
+  scripts/check-i18n.mjs  checks matching keys, non-empty strings and interpolation variables
 ```
 
 New backend apps go in `backend/apps/<name>/` with `label = "<name>"`.
@@ -519,7 +520,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 ### Definition of done for the exam demo
 - [x] More than 5 functionalities work end to end in the demo
-- [ ] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
+- [x] UI fully switchable between Russian, Kazakh and English, with no untranslated strings
 - [x] Search works across 2–3 entity types with accurate results
 - [x] Admin panel: CRUD, role-based access, clean layout
 - [x] Project starts locally with one command and has seeded demo data (fallback with cached images)
@@ -541,6 +542,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-20 | Standardize UI terminology in section 6.8. Translate generic Lichess labels while preserving authored titles and identifiers. |
 | 2026-12-19 | Placement closes when the first rated attempt is created, even if the move request is interrupted. Warn before the move. Opening the board alone keeps placement available. Elo changes only at completion. |
 | 2026-12-06 | Roles: Student, Teacher, Admin, plus Guest with limited access |
 | 2026-12-06 | Private classes: join by code, link or QR, teacher accepts or rejects; public classes: leveled tutorial-style courses |

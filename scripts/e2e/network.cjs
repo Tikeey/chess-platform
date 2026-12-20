@@ -37,7 +37,6 @@ module.exports = async ({ register, btn, step, move, goto, see, mobile, t }) => 
   await btn(p, "puzzles.retry").click();
   await move(p, "f8h8");
   await see(p, ".puzzle-status.correct");
-  await p.waitForTimeout(600);
   await p.route("**/api/puzzles/1/", (r) => r.fulfill({ status: 502 }), { times: 1 });
   await move(p, "h8h7");
   await btn(p, "puzzles.showSolution").waitFor();
@@ -53,7 +52,6 @@ module.exports = async ({ register, btn, step, move, goto, see, mobile, t }) => 
   await p.getByText(t("puzzles.synced"), { exact: true }).waitFor();
   await move(p, "a8a2");
   await see(p, ".puzzle-status.correct");
-  await p.waitForTimeout(600);
   await move(p, "a2d2");
   await see(p, ".puzzle-status.solved");
   step("offline before attempt + manual sync");

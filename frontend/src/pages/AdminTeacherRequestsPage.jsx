@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client.js";
@@ -12,30 +12,37 @@ export default function AdminTeacherRequestsPage() {
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState("pending");
   const [items, setItems] = useState(null);
-  const [errors, setErrors] = useState([]);
+  const [error, setError] = useState(null);
+  const [revision, setRevision] = useState(0);
   const [busyId, setBusyId] = useState(null);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    // A refresh after a decision may finish after the admin has switched tabs.
+    let current = true;
     setItems(null);
-    setErrors([]);
+    setError(null);
     api(`/admin/teacher-requests/?status=${filter}`)
-      .then(setItems)
+      .then((rows) => {
+        if (current) setItems(rows);
+      })
       .catch((error) => {
+        if (!current) return;
         setItems([]);
-        setErrors(describeError(error, t).form);
+        setError(error);
       });
-  }, [filter, t]);
-
-  useEffect(load, [load]);
+    return () => {
+      current = false;
+    };
+  }, [filter, revision]);
 
   async function decide(id, action) {
     setBusyId(id);
-    setErrors([]);
+    setError(null);
     try {
       await api(`/admin/teacher-requests/${id}/${action}/`, { method: "POST" });
-      load();
+      setRevision((value) => value + 1);
     } catch (error) {
-      setErrors(describeError(error, t).form);
+      setError(error);
     } finally {
       setBusyId(null);
     }
@@ -55,17 +62,22 @@ export default function AdminTeacherRequestsPage() {
             role="tab"
             aria-selected={filter === value}
             className={filter === value ? "active" : ""}
-            onClick={() => setFilter(value)}
+            onClick={() => {
+              if (value !== filter) {
+                setItems(null);
+                setFilter(value);
+              }
+            }}
           >
             {t(`teacherRequest.status.${value}`)}
           </button>
         ))}
       </div>
 
-      <FormErrors messages={errors} />
+      <FormErrors messages={error ? describeError(error, t).form : []} />
 
       {items === null && <p className="muted">{t("common.loading")}</p>}
-      {items?.length === 0 && <p className="muted">{t("admin.teacherRequests.empty")}</p>}
+      {!error && items?.length === 0 && <p className="muted">{t("admin.teacherRequests.empty")}</p>}
       {items?.length > 0 && (
         <div className="table-wrap">
           <table className="table">

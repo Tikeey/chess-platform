@@ -2,20 +2,18 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { AdminSearch, FilterTabs, Pager, confirmDelete, useAdminList } from "../../components/AdminParts.jsx";
+import { AdminSearch, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
-import { formatDateTime } from "../../utils/format.js";
+import LoadError from "../../components/LoadError.jsx";
+import StaleGuard from "../../components/StaleGuard.jsx";
+import { formatDate, formatDateTime } from "../../utils/format.js";
 
 const ROLES = ["student", "teacher", "admin"];
 
 export default function AdminUsersPage() {
   const { t, i18n } = useTranslation();
   const { user: me } = useAuth();
-  const { data, errors, setErrors, reload, filters, setFilter, page } = useAdminList("/admin/users/", ["role"]);
-
-  async function remove(user) {
-    if (await confirmDelete({ t, path: `/admin/users/${user.id}/`, name: user.username, setErrors })) reload();
-  }
+  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, setTyping, page } = useAdminList("/admin/users/", ["role"]);
 
   return (
     <section>
@@ -26,21 +24,24 @@ export default function AdminUsersPage() {
         </Link>
       </div>
       <div className="admin-filters">
-        <AdminSearch value={filters.q} onChange={(value) => setFilter("q", value)} placeholder={t("admin.users.search")} />
+        <AdminSearch value={filters.q} onPending={setTyping} onChange={(value) => setFilter("q", value)} placeholder={t("admin.users.search")} />
         <FilterTabs name="role" value={filters.role} options={ROLES} onChange={setFilter} labelKey="roles" />
       </div>
       <FormErrors messages={errors} />
-      {!data && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && <p className="muted">{t("admin.empty")}</p>}
+      <LoadError error={loadError} onRetry={reload} saved={saved} />
+      {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
+      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("admin.empty")}</p>}
       {data?.count > 0 && (
-        <>
+        <StaleGuard stale={stale}>
           <p className="muted small">{t("admin.found", { count: data.count })}</p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table users-table stack">
               <thead>
                 <tr>
-                  <th>{t("auth.username")}</th>
-                  <th>{t("auth.email")}</th>
+                  <th>
+                    {t("auth.username")}
+                    <span className="th-sub">{t("auth.email")}</span>
+                  </th>
                   <th>{t("profile.role")}</th>
                   <th>{t("profile.rating")}</th>
                   <th>{t("admin.users.joined")}</th>
@@ -50,23 +51,25 @@ export default function AdminUsersPage() {
               <tbody>
                 {data.results.map((user) => (
                   <tr key={user.id} className={user.is_active ? "" : "inactive"}>
-                    <td>
+                    <td className="cell-name">
                       <strong>{user.username}</strong>
                       {!user.is_active && <span className="badge status-rejected">{t("admin.users.inactive")}</span>}
+                      <div className="muted small">{user.email}</div>
                     </td>
-                    <td>{user.email}</td>
-                    <td>
+                    <td data-label={t("profile.role")}>
                       <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
                       {user.access_tier === "premium" && <span className="badge premium">{t("premium.plans.premium")}</span>}
                     </td>
-                    <td>{user.rating}</td>
-                    <td className="muted small">{formatDateTime(user.date_joined, i18n.language)}</td>
+                    <td data-label={t("profile.rating")}>{user.rating}</td>
+                    <td data-label={t("admin.users.joined")} className="muted small nowrap" title={formatDateTime(user.date_joined, i18n.language)}>
+                      {formatDate(user.date_joined, i18n.language)}
+                    </td>
                     <td className="cell-actions">
                       <Link className="button small ghost" to={`/admin/users/${user.id}`}>
                         {t("common.edit")}
                       </Link>
                       {user.id !== me.id && (
-                        <button type="button" className="button small danger" onClick={() => remove(user)}>
+                        <button type="button" className="button small danger" disabled={busy.has(user.id)} onClick={() => remove(user.id, `/admin/users/${user.id}/`, user.username)}>
                           {t("common.delete")}
                         </button>
                       )}
@@ -77,7 +80,7 @@ export default function AdminUsersPage() {
             </table>
           </div>
           <Pager data={data} page={page} onPage={(value) => setFilter("page", String(value))} />
-        </>
+        </StaleGuard>
       )}
     </section>
   );

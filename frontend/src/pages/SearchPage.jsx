@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client.js";
-import { describeError } from "../api/errors.js";
 import ClassCard from "../components/ClassCard.jsx";
-import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import StaleGuard from "../components/StaleGuard.jsx";
+import useLoad from "../hooks/useLoad.js";
 
 // Result types in tab order; the API returns one {count, items} per type (CLAUDE.md 7).
 const TYPES = ["classes", "puzzles", "teachers"];
@@ -85,8 +86,6 @@ export default function SearchPage() {
   const query = params.get("q") ?? "";
   const tab = TYPES.includes(params.get("tab")) ? params.get("tab") : null;
   const [text, setText] = useState(query);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
   const inputRef = useRef(null);
 
   // The header search box changes ?q= while this page is open: follow it.
@@ -101,25 +100,17 @@ export default function SearchPage() {
     return () => clearTimeout(timer);
   }, [text, query, setParams]);
 
-  useEffect(() => {
-    const clean = query.trim();
-    if (clean.length < MIN_QUERY) {
-      setData(null);
-      setError(null);
-      return undefined;
-    }
-    let cancelled = false;
-    setError(null);
-    api(`/search/?q=${encodeURIComponent(clean)}`)
-      .then((result) => !cancelled && setData(result))
-      .catch((err) => !cancelled && setError(err));
-    return () => {
-      cancelled = true;
-    };
-  }, [query]);
+  // The previous results stay on screen while the next query is loading.
+  const clean = query.trim();
+  const { data, stale: loading, error, reload } = useLoad(
+    () => api(`/search/?q=${encodeURIComponent(clean)}`),
+    clean.length < MIN_QUERY ? null : clean,
+    { keepPrevious: true },
+  );
 
   useEffect(() => inputRef.current?.focus(), []);
 
+  const stale = loading || text.trim() !== clean;
   const results = data?.results;
   // Without an explicit tab, open the first type that has matches.
   const active = tab ?? TYPES.find((type) => results?.[type].count > 0) ?? TYPES[0];
@@ -159,18 +150,18 @@ export default function SearchPage() {
                 onClick={() => selectTab(type)}
               >
                 {t(`search.tabs.${type}`)}
-                <span className="tab-count">{results ? results[type].count : "…"}</span>
+                <span className="tab-count">{results && !stale ? results[type].count : error ? "–" : "…"}</span>
               </button>
             ))}
           </div>
 
-          <FormErrors messages={error ? describeError(error, t).form : []} />
+          <LoadError error={error} onRetry={reload} />
           {!data && !error && <p className="muted">{t("common.loading")}</p>}
-          {current?.count === 0 && (
+          {current?.count === 0 && !stale && (
             <p className="muted">{t(`search.empty.${active}`, { query: data.query })}</p>
           )}
           {current?.count > 0 && (
-            <>
+            <StaleGuard stale={stale}>
               {active === "classes" && (
                 <div className="class-grid">
                   {current.items.map((classroom) => (
@@ -185,7 +176,7 @@ export default function SearchPage() {
                   {t("search.more", { shown: current.items.length, count: current.count })}
                 </p>
               )}
-            </>
+            </StaleGuard>
           )}
         </>
       )}

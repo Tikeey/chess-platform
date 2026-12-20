@@ -51,7 +51,7 @@ async function suite(browser, lang, scene) {
         errors.push(m.text().slice(0, 160));
     });
     p.on("response", (r) => {
-      if (r.status() < 500) return;
+      if (r.status() < 500 || r.headers()["x-e2e-injected"]) return; // ui.cjs fails loads on purpose
       if (scene === "network" && r.status() === 502 && /\/api\/(auth\/me|puzzles\/1)\/$/.test(r.url()))
         return;
       errors.push("HTTP " + r.status() + " " + r.url());
@@ -129,7 +129,7 @@ async function suite(browser, lang, scene) {
     await p.setViewportSize({ width: 1366, height: 820 });
   }
   try {
-    const page = scene === "admin" ? await login("admin") : null;
+    const page = ["admin", "ui", "refresh", "layout"].includes(scene) ? await login("admin") : null;
     await require("./" + scene + ".cjs")({
       page,
       tag,
@@ -176,12 +176,14 @@ async function suite(browser, lang, scene) {
 (async () => {
   const browser = await chromium.launch({ channel: "msedge" });
   try {
-    const selected = scenes.length ? scenes : ["student", "classroom", "network", "admin", "practice"];
-    await Promise.all(
-      selected.map(async (scene) => {
-        for (const lang of (process.argv[2] || "ru,kk,en").split(",")) await suite(browser, lang, scene);
-      }),
-    );
+    const selected = scenes.length ? scenes : ["student", "classroom", "network", "admin", "practice", "ui", "refresh", "layout"];
+    const inEveryLanguage = async (scene) => {
+      for (const lang of (process.argv[2] || "ru,kk,en").split(",")) await suite(browser, lang, scene);
+    };
+    // These share the admin account with "admin", and all of them switch its language.
+    const alone = ["ui", "refresh", "layout"];
+    await Promise.all(selected.filter((scene) => !alone.includes(scene)).map(inEveryLanguage));
+    for (const scene of alone) if (selected.includes(scene)) await inEveryLanguage(scene);
   } finally {
     await browser.close();
   }

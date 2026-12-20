@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Chessboard } from "react-chessboard";
 
@@ -17,6 +17,34 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
   const { t } = useTranslation();
   const [selected, setSelected] = useState(null);
   const [promotion, setPromotion] = useState(null);
+  const rootRef = useRef(null);
+  const dialogRef = useRef(null);
+  const returnFocus = useRef(null);
+
+  // Focus goes back to where it was, or to the board after a mouse or touch move.
+  function closePromotion() {
+    setPromotion(null);
+    const back = returnFocus.current;
+    (back?.isConnected && back !== document.body ? back : rootRef.current)?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => setPromotion(null), [fen]);
+
+  useEffect(() => {
+    if (!promotion) return undefined;
+    dialogRef.current.querySelector("button").focus({ preventScroll: true });
+    const onKey = (event) => {
+      if (event.key === "Escape") closePromotion(); // nothing is sent
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+      if (!step) return;
+      const buttons = [...dialogRef.current.querySelectorAll("button")];
+      const next = buttons.indexOf(document.activeElement) + step;
+      buttons[(next + buttons.length) % buttons.length].focus();
+      event.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [promotion]);
 
   const game = useMemo(() => {
     try {
@@ -38,6 +66,7 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
     if (moves.length === 0) return false;
     setSelected(null);
     if (moves.some((move) => move.promotion)) {
+      returnFocus.current = document.activeElement;
       setPromotion({ from, to });
       return false;
     }
@@ -64,7 +93,7 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
   }
 
   return (
-    <div className="board">
+    <div className="board" ref={rootRef} tabIndex={-1}>
       <Chessboard
         options={{
           position: fen,
@@ -79,7 +108,7 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
         }}
       />
       {promotion && (
-        <div className="promotion" role="dialog" aria-label={t("board.promoteTo")}>
+        <div ref={dialogRef} className="promotion" role="dialog" aria-label={t("board.promoteTo")}>
           <p>{t("board.promoteTo")}</p>
           <div className="row-actions">
             {PROMOTION_PIECES.map((piece) => (
@@ -88,14 +117,14 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
                 type="button"
                 className="button small"
                 onClick={() => {
-                  setPromotion(null);
+                  closePromotion();
                   onMove(`${promotion.from}${promotion.to}${piece}`);
                 }}
               >
                 {t(`board.pieces.${piece}`)}
               </button>
             ))}
-            <button type="button" className="button small ghost" onClick={() => setPromotion(null)}>
+            <button type="button" className="button small ghost" onClick={closePromotion}>
               {t("common.cancel")}
             </button>
           </div>

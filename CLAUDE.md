@@ -56,6 +56,14 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status (update at the end of every work session)
 
+**Interface stabilization, stage 2.1 (2026-12-20).** On `feature/ui-stabilization`, cut from `feature/translation-review` (PR #15, still open). Done: UI-01, 04, 05, 06, 10, 11, 15, 18 from `UI_UX_AUDIT.md`; details and remaining limits in `UI_FIXES_REPORT.md`, screenshots in `ui-audit-after/`. Codex accepted the visual part.
+
+**Review fixes 2.1.1 and adaptive layout 2.2 (2026-12-20).** Same branch: Codex's four remarks (handled records, outdated results, puzzle picker, wording) and UI-02, 03, 07, 08, 09, 12; details in `UI_FIXES_STAGE_2_2.md`, screenshots in `ui-audit-stage-2-2/`. Codex accepted 2.1.1. Stage 2.3 is not approved.
+
+**Review fixes 2.2.1 (2026-12-20).** Same branch: CR-05 (long names over assignment results), CR-06 (a late read undoing a later change), CR-07 (board below the window); details in `UI_FIXES_STAGE_2_2_1.md`.
+
+**Merged on 2026-12-20 at the user's request:** `feature/translation-review` and `feature/ui-stabilization` went into `main` together. Codex had not yet reviewed 2.2.1 at the time of the merge. Do not reuse either branch.
+
 **Translation review (2026-12-20).** Codex and Claude Code reviewed all 555 UI strings in each of RU, KK and EN on `feature/translation-review`. All 15 Edge scenarios passed after fixing stale teacher request tabs and waiting for the board to accept moves. Placement failure messages were also checked in all three languages. The team can now review the wording in context. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
 
 Last updated: 2026-12-20 (roadmap stage 1 done: class catalog, small logic fixes, password change). Two people (each with their own Claude Code session) work on this repo, so read this first, then `git pull`.
@@ -406,6 +414,9 @@ backend/                  Django + DRF (Python 3.12, runs in Docker)
 frontend/                 React (Vite)
   src/i18n/               i18next setup + locales/{ru,kk,en}.json
   src/api/client.js       fetch wrapper: session cookie + X-CSRFToken
+  src/hooks/useLoad.js    loading / data / error of one request; use it with components/LoadError.jsx (Retry)
+  src/hooks/useDisclosure.js, useMediaQuery.js  header menus (Escape, outside click, navigation) and the narrow layout
+  src/hooks/useBoardRoom.js      measured height for the puzzle board
   src/components/ChessBoard.jsx  react-chessboard wrapper: drag or click to move, promotion picker
   src/components/Markdown.jsx    lesson content (react-markdown, no raw HTML); ```fen blocks become boards
   src/components/, src/pages/

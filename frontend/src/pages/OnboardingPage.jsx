@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -6,6 +6,8 @@ import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 
 const EXPERIENCE = ["new", "rules", "regular", "club"];
 const GOALS = ["basics", "tactics", "endgame", "tournaments"];
@@ -156,28 +158,23 @@ function Result({ state }) {
 export default function OnboardingPage() {
   const { t } = useTranslation();
   const { updateUser } = useAuth();
-  const [state, setState] = useState(null);
-  const [error, setError] = useState(null);
+  const load = useLoad(async (isCurrent) => {
+    const data = await api("/onboarding/");
+    if (isCurrent()) updateUser(data.user);
+    return data;
+  }, "onboarding");
+  const state = load.data;
 
   function apply(data) {
-    setState(data);
+    load.setData(data);
     updateUser(data.user);
   }
-
-  useEffect(() => {
-    let active = true;
-    api("/onboarding/")
-      .then((data) => active && apply(data))
-      .catch((err) => active && setError(err));
-    return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   if (!state) {
     return (
       <section>
-        <FormErrors messages={error ? describeError(error, t).form : []} />
-        {!error && <p className="muted">{t("common.loading")}</p>}
+        <LoadError error={load.error} onRetry={load.reload} />
+        {!load.error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
   }

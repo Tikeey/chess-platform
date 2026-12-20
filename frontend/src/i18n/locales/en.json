@@ -8,6 +8,7 @@
     "label": "Language"
   },
   "nav": {
+    "menu": "Menu",
     "label": "Main navigation",
     "home": "Home",
     "profile": "Profile",
@@ -21,6 +22,8 @@
     "retry": "Retry",
     "loading": "Loading…",
     "sending": "Sending…",
+    "updating": "Updating…",
+    "savedNotRefreshed": "The change was saved, but the data could not be refreshed. Retry only reads it again.",
     "cancel": "Cancel",
     "previous": "Previous",
     "next": "Next",
@@ -248,6 +251,14 @@
     "wrong_password": "The current password is incorrect."
   },
   "notFound": {
+    "class": "Class not found",
+    "lesson": "Lesson not found",
+    "assignment": "Assignment not found",
+    "puzzle": "Puzzle not found",
+    "hint": "It may have been deleted, or it is not open to you.",
+    "toClasses": "To classes",
+    "toAssignments": "To assignments",
+    "toPuzzles": "To puzzles",
     "title": "Page not found",
     "back": "Back home"
   },

@@ -141,7 +141,7 @@ module.exports = async ({
   await s.reload();
   await s.getByRole("heading", { name: tag + " late" }).waitFor();
   await btn(p, "common.delete").click();
-  await p.waitForURL(url);
+  await p.waitForURL(url + "?tab=assignments"); // back to the tab the assignment came from
   await members();
   await act("remove");
   await p.locator("tr").filter({ hasText: tag }).waitFor({ state: "detached" });

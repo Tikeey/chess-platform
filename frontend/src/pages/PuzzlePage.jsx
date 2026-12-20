@@ -10,7 +10,11 @@ import { puzzleTitle } from "../utils/format.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import NotFoundRecord from "../components/NotFoundRecord.jsx";
 import Solution from "../components/Solution.jsx";
+import useBoardRoom from "../hooks/useBoardRoom.js";
+import useMediaQuery, { COMPACT } from "../hooks/useMediaQuery.js";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
 const REPLY_DELAY_MS = 450;
@@ -29,7 +33,8 @@ export default function PuzzlePage() {
   const lessonId = searchParams.get("lesson"); // opened from a lesson: link back to it
   const assignmentId = searchParams.get("assignment"); // or from an assignment
   const onboarding = searchParams.has("onboarding"); // a placement test puzzle (6.1)
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const boardRef = useBoardRoom(i18n.language);
   const { updateProgress } = useAuth();
   const next = useNextPuzzle({ lesson: lessonId, assignment: assignmentId, after: id });
 
@@ -45,7 +50,10 @@ export default function PuzzlePage() {
   const [restored, setRestored] = useState(false);
   const [boardVersion, setBoardVersion] = useState(0);
   const [error, setError] = useState(null); // kept raw, translated on render
+  const [loadRevision, setLoadRevision] = useState(0); // Retry of the first load
   const timer = useRef(null);
+  const resultRef = useRef(null);
+  const compact = useMediaQuery(COMPACT);
 
   const loadTask = useCallback(
     () =>
@@ -72,7 +80,13 @@ export default function PuzzlePage() {
       cancelled = true;
       clearTimeout(timer.current);
     };
-  }, [loadTask]);
+  }, [loadTask, loadRevision]);
+
+  // On a phone the result is below the board: bring it on screen if it is not.
+  const attemptStatus = attempt?.status;
+  useEffect(() => {
+    if (compact && feedback) resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [compact, feedback, attemptStatus]);
 
   async function showSolution() {
     setError(null);
@@ -183,11 +197,15 @@ export default function PuzzlePage() {
   const errors = described ? [...described.form, ...(described.fields.uci ?? [])] : [];
 
   if (!task || !fen) {
+    if (error?.status === 404) return <NotFoundRecord kind="puzzle" />;
+    const again = () => {
+      setError(null);
+      setLoadRevision((value) => value + 1);
+    };
     return (
       <section>
-        <FormErrors messages={errors} />
-        {error && <button className="button" onClick={() => window.location.reload()}>{t("common.retry")}</button>}
-        {errors.length === 0 && <p className="muted">{t("common.loading")}</p>}
+        <LoadError error={error} onRetry={again} />
+        {!error && <p className="muted">{t("common.loading")}</p>}
       </section>
     );
   }
@@ -202,24 +220,8 @@ export default function PuzzlePage() {
   const color = t(`puzzles.color.${task.player_color}`);
 
   return (
-    <section className="puzzle">
-      <div className="puzzle-board" aria-busy={busy}>
-        {!attempt && rated && task.placement_available && (
-          <p role="note">
-            {t("onboarding.ratedWarning")} <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
-          </p>
-        )}
-        <ChessBoard
-          key={boardVersion}
-          fen={fen}
-          orientation={task.player_color}
-          onMove={finished || steps ? undefined : handleMove}
-          disabled={busy || !!interrupted}
-          lastMove={lastMove}
-        />
-      </div>
-
-      <aside className="puzzle-side">
+    <section className="puzzle puzzle-play">
+      <div className="puzzle-head">
         <p className="muted">
           {onboarding ? (
             <Link to="/onboarding">← {t("onboarding.backToTest")}</Link>
@@ -236,7 +238,25 @@ export default function PuzzlePage() {
           {t("puzzles.ratingLabel")}: {task.difficulty} ·{" "}
           {onboarding ? t("onboarding.testPuzzle") : rated ? t("puzzles.rated") : unratedLabel}
         </p>
+      </div>
 
+      <div className="puzzle-board" aria-busy={busy} ref={boardRef}>
+        {!attempt && rated && task.placement_available && (
+          <p role="note" className="rated-warning">
+            {t("onboarding.ratedWarning")} <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
+          </p>
+        )}
+        <ChessBoard
+          key={boardVersion}
+          fen={fen}
+          orientation={task.player_color}
+          onMove={finished || steps ? undefined : handleMove}
+          disabled={busy || !!interrupted}
+          lastMove={lastMove}
+        />
+      </div>
+
+      <div className="puzzle-result" ref={resultRef}>
         <div className={`puzzle-status ${status} ${feedback ?? ""}`} aria-live="polite">
           {interrupted && (
             <button type="button" className="button" disabled={busy}
@@ -303,7 +323,9 @@ export default function PuzzlePage() {
             )}
           </div>
         )}
+      </div>
 
+      <div className="puzzle-extra">
         {finished && task.themes.length > 0 && (
           <p className="themes">
             {task.themes.map((theme) => (
@@ -320,7 +342,7 @@ export default function PuzzlePage() {
             </a>
           </p>
         )}
-      </aside>
+      </div>
     </section>
   );
 }

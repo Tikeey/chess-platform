@@ -10,7 +10,7 @@ import FormErrors from "./FormErrors.jsx";
 
 // What an outsider can do with a private class: upgrade, ask to join, wait or withdraw
 // (CLAUDE.md 6.2, 6.9). Used by the class page and by the invite page.
-export default function JoinPanel({ classroom, onChange }) {
+export default function JoinPanel({ classroom, onSaved, onRefresh }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -22,11 +22,11 @@ export default function JoinPanel({ classroom, onChange }) {
     setError(null);
     try {
       await api(`/classes/${classroom.id}/${action}/`, { method: "POST" });
+      onSaved((old) => ({ ...old, my_status: action === "join" ? "pending" : null, retry_at: null }));
     } catch (err) {
       setError(err);
+      onRefresh(); // the teacher may have answered in the meantime
     }
-    // Also after an error: the teacher may have answered in the meantime.
-    await api(`/classes/${classroom.id}/`).then(onChange, () => {});
     setBusy(false);
   }
 

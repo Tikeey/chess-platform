@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { api } from "../../api/client.js";
-import { describeError } from "../../api/errors.js";
-import FormErrors from "../../components/FormErrors.jsx";
+import LoadError from "../../components/LoadError.jsx";
+import useLoad from "../../hooks/useLoad.js";
 
 function Stat({ to, value, label, detail }) {
   return (
@@ -18,14 +17,9 @@ function Stat({ to, value, label, detail }) {
 
 export default function AdminOverviewPage() {
   const { t } = useTranslation();
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState(null);
+  const { data: stats, error, reload } = useLoad(() => api("/admin/stats/"), "stats");
 
-  useEffect(() => {
-    api("/admin/stats/").then(setStats).catch(setError);
-  }, []);
-
-  if (error) return <FormErrors messages={describeError(error, t).form} />;
+  if (error) return <LoadError error={error} onRetry={reload} />;
   if (!stats) return <p className="muted">{t("common.loading")}</p>;
 
   const users = Object.values(stats.users).reduce((a, b) => a + b, 0);

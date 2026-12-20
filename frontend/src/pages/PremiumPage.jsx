@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -6,6 +6,8 @@ import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import LoadError from "../components/LoadError.jsx";
+import useLoad from "../hooks/useLoad.js";
 import { formatDate } from "../utils/format.js";
 
 const FEATURES = {
@@ -22,13 +24,10 @@ export default function PremiumPage() {
   const [params] = useSearchParams();
   const next = params.get("next");
   const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : null;
-  const [plan, setPlan] = useState(null);
-  const [error, setError] = useState(null);
+  const load = useLoad(() => api("/plan/"), "plan");
+  const { data: plan, setData: setPlan } = load;
+  const [error, setError] = useState(null); // of upgrade / cancel
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    api("/plan/").then(setPlan).catch(setError);
-  }, []);
 
   async function change(action) {
     setBusy(true);
@@ -46,7 +45,10 @@ export default function PremiumPage() {
   }
 
   const errors = error ? describeError(error, t).form : [];
-  if (!plan) return errors.length ? <FormErrors messages={errors} /> : <p className="muted">{t("common.loading")}</p>;
+  if (!plan) {
+    if (load.error) return <LoadError error={load.error} onRetry={load.reload} />;
+    return <p className="muted">{t("common.loading")}</p>;
+  }
 
   const price = new Intl.NumberFormat(i18n.language, {
     style: "currency",

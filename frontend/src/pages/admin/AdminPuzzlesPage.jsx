@@ -1,16 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { AdminSearch, FilterTabs, Pager, confirmDelete, useAdminList } from "../../components/AdminParts.jsx";
+import { AdminSearch, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
+import LoadError from "../../components/LoadError.jsx";
+import StaleGuard from "../../components/StaleGuard.jsx";
 
 export default function AdminPuzzlesPage() {
   const { t } = useTranslation();
-  const { data, errors, setErrors, reload, filters, setFilter, page } = useAdminList("/admin/puzzles/", ["source"]);
-
-  async function remove(task) {
-    if (await confirmDelete({ t, path: `/admin/puzzles/${task.id}/`, name: task.title, setErrors })) reload();
-  }
+  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, setTyping, page } = useAdminList("/admin/puzzles/", ["source"]);
 
   return (
     <section>
@@ -21,18 +19,19 @@ export default function AdminPuzzlesPage() {
         </Link>
       </div>
       <div className="admin-filters">
-        <AdminSearch value={filters.q} onChange={(value) => setFilter("q", value)} placeholder={t("admin.puzzles.search")} />
+        <AdminSearch value={filters.q} onPending={setTyping} onChange={(value) => setFilter("q", value)} placeholder={t("admin.puzzles.search")} />
         <FilterTabs name="source" value={filters.source} options={["lichess", "teacher"]} onChange={setFilter} labelKey="admin.puzzles.source" />
       </div>
       <p className="muted small">{t("admin.puzzles.deleteHint")}</p>
       <FormErrors messages={errors} />
-      {!data && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && <p className="muted">{t("admin.empty")}</p>}
+      <LoadError error={loadError} onRetry={reload} saved={saved} />
+      {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
+      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("admin.empty")}</p>}
       {data?.count > 0 && (
-        <>
+        <StaleGuard stale={stale}>
           <p className="muted small">{t("admin.found", { count: data.count })}</p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table stack">
               <thead>
                 <tr>
                   <th>{t("puzzles.puzzle")}</th>
@@ -46,21 +45,21 @@ export default function AdminPuzzlesPage() {
               <tbody>
                 {data.results.map((task) => (
                   <tr key={task.id}>
-                    <td>
+                    <td className="cell-name">
                       <Link to={`/puzzles/${task.id}`}>{task.title}</Link>
                     </td>
-                    <td>{task.difficulty}</td>
-                    <td>
+                    <td data-label={t("puzzles.ratingLabel")}>{task.difficulty}</td>
+                    <td data-label={t("admin.puzzles.sourceLabel")} className="cell-person">
                       {t(`admin.puzzles.source.${task.source}`)}
                       {task.created_by && <span className="muted small"> · {task.created_by}</span>}
                     </td>
-                    <td className="mono small">{task.solution.join(" ")}</td>
-                    <td>{task.attempts_count}</td>
+                    <td data-label={t("admin.puzzles.solution")} className="mono small">{task.solution.join(" ")}</td>
+                    <td data-label={t("admin.puzzles.attempts")}>{task.attempts_count}</td>
                     <td className="cell-actions">
                       <Link className="button small ghost" to={`/admin/puzzles/${task.id}`}>
                         {t("common.edit")}
                       </Link>
-                      <button type="button" className="button small danger" onClick={() => remove(task)}>
+                      <button type="button" className="button small danger" disabled={busy.has(task.id)} onClick={() => remove(task.id, `/admin/puzzles/${task.id}/`, task.title)}>
                         {t("common.delete")}
                       </button>
                     </td>
@@ -70,7 +69,7 @@ export default function AdminPuzzlesPage() {
             </table>
           </div>
           <Pager data={data} page={page} onPage={(value) => setFilter("page", String(value))} />
-        </>
+        </StaleGuard>
       )}
     </section>
   );

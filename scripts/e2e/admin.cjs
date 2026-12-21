@@ -290,7 +290,7 @@ module.exports = async ({ page, lang, base, tag, t, mobile, step }) => {
 
     // The decisions reach the students and the user list.
     await student.page.reload();
-    await visible(main(student.page).locator("dl .badge.role-teacher"));
+    await visible(main(student.page).locator("dl").getByText(t("roles.teacher"), { exact: true }));
     await other.page.reload();
     await visible(main(other.page).getByText(t("teacherRequest.rejectedText"), { exact: true }));
     await openSection("users", "/admin/users");

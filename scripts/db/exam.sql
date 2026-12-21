@@ -3,7 +3,7 @@
 BEGIN READ ONLY;
 \echo 1. Public schema and application-only constraints
 WITH tables AS (
-  SELECT oid, relname ~ '^(accounts_(user|teacherrequest)$|classes_|puzzles_|rating_|assignments_|onboarding_)' AS domain
+  SELECT oid, relname ~ '^(core_notification$|accounts_(user|teacherrequest)$|classes_|puzzles_|rating_|assignments_|onboarding_)' AS domain
   FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
 )
 SELECT count(DISTINCT t.oid) AS all_tables,

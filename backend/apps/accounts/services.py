@@ -2,6 +2,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core import notifications
 from apps.core.exceptions import Conflict
 
 from .models import AccessTier, TeacherRequest, User
@@ -15,7 +16,9 @@ def submit_teacher_request(user, message=""):
         User.objects.select_for_update().get(pk=user.pk)
         if TeacherRequest.objects.filter(user=user, status=TeacherRequest.Status.PENDING).exists():
             raise Conflict(code="request_already_pending")
-        return TeacherRequest.objects.create(user=user, message=message)
+        application = TeacherRequest.objects.create(user=user, message=message)
+        notifications.teacher_changed(application)
+        return application
 
 
 def review_teacher_request(request_id, admin, approve):
@@ -33,6 +36,7 @@ def review_teacher_request(request_id, admin, approve):
         teacher_request.reviewed_at = timezone.now()
         teacher_request.save(update_fields=["status", "reviewed_by", "reviewed_at"])
 
+        notifications.teacher_changed(teacher_request)
         applicant = teacher_request.user
         if approve and applicant.role == User.Role.STUDENT:
             applicant.role = User.Role.TEACHER

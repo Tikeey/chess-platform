@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.accounts.models import AccessTier, TeacherRequest, User
 from apps.classes.models import Classroom, Lesson, Membership
+from apps.core import notifications
 from apps.core.exceptions import Conflict
 from apps.puzzles.models import Attempt, Task
 
@@ -83,9 +84,14 @@ def _after_role_change(admin, user):
     """A user made teacher by hand no longer needs their pending teacher request."""
     if user.role == User.Role.STUDENT:
         return
-    TeacherRequest.objects.filter(user=user, status=TeacherRequest.Status.PENDING).update(
-        status=TeacherRequest.Status.APPROVED, reviewed_by=admin, reviewed_at=timezone.now()
-    )
+    for application in TeacherRequest.objects.select_for_update().filter(
+        user=user, status=TeacherRequest.Status.PENDING
+    ):
+        application.status = TeacherRequest.Status.APPROVED
+        application.reviewed_by = admin
+        application.reviewed_at = timezone.now()
+        application.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        notifications.teacher_changed(application)
 
 
 def owns_classes(user):

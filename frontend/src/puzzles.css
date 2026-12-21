@@ -1,0 +1,352 @@
+/* Design 04: the puzzle space. Everything here is scoped to the puzzle pages, so the
+   guest diagram and lesson diagrams keep their own size and look. */
+
+/* Playing: room for a larger board inside the same wide shell. */
+.content:has(> .puzzle-play) {
+  max-width: 1180px;
+  padding-top: 12px;
+}
+
+.puzzle-play.puzzle {
+  --board: clamp(260px, min(100vh - 190px, var(--board-room, 100vh)), 640px);
+  gap: 0 28px;
+}
+
+/* The header takes two rows here (see the top bar). */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .puzzle-play.puzzle {
+    --board: clamp(260px, min(100vh - 240px, var(--board-room, 100vh)), 640px);
+  }
+}
+
+.puzzle-play .board {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 28px rgb(0 0 0 / 0.14);
+}
+
+/* The companion panel: the task, then the state and what to do next. */
+.puzzle-play .puzzle-head {
+  padding: 14px 18px 12px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.puzzle-head > p.muted {
+  font-size: 14px;
+}
+
+.puzzle-head h1 {
+  font-size: clamp(22px, 2.6vw, 30px);
+  overflow-wrap: anywhere;
+}
+
+.puzzle-play .puzzle-head p:last-child {
+  margin: 0;
+}
+
+.puzzle-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.puzzle-fact {
+  padding: 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.puzzle-fact.is-rated,
+.puzzle-fact.is-test {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+.puzzle-fact.is-unrated {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.puzzle-play .puzzle-status {
+  margin: 12px 0;
+  border-radius: var(--radius-card);
+  border-left-width: 5px;
+}
+
+.puzzle-status strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.side-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.side-mark.white {
+  background: #fff;
+}
+
+.side-mark.black {
+  background: #14211d;
+}
+
+.puzzle-status.correct::before,
+.puzzle-status.solved::before,
+.puzzle-status.failed::before {
+  display: inline-grid;
+  float: right;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  content: "\2713" / "";
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.puzzle-status.failed::before {
+  content: "\2715" / "";
+  color: var(--error);
+}
+
+.puzzle-status.playback::before {
+  content: none;
+}
+
+.puzzle-play .puzzle-status.correct,
+.puzzle-play .puzzle-status.solved {
+  background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+}
+
+.puzzle-play .puzzle-status.failed {
+  background: color-mix(in srgb, var(--error) 7%, var(--surface));
+}
+
+.puzzle-play .puzzle-status.interrupted {
+  border-left-color: var(--warn);
+}
+
+.puzzle-status.interrupted > p:first-child {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.puzzle-delta span {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.puzzle-play .puzzle-result .actions {
+  margin: 12px 0;
+}
+
+.puzzle-extra .themes {
+  margin: 4px 0 8px;
+}
+
+/* Promotion: large targets with the piece beside its name. */
+.puzzle-play .promotion {
+  border: 2px solid var(--accent);
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 -10px 24px rgb(0 0 0 / 0.25);
+}
+
+.promotion p {
+  font-weight: 700;
+}
+
+.promotion .button {
+  min-height: 44px;
+}
+
+.promotion .button[data-piece]::before {
+  margin-right: 6px;
+  font: 24px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.promotion .button[data-piece="q"]::before {
+  content: "\265B\FE0E" / "";
+}
+
+.promotion .button[data-piece="r"]::before {
+  content: "\265C\FE0E" / "";
+}
+
+.promotion .button[data-piece="b"]::before {
+  content: "\265D\FE0E" / "";
+}
+
+.promotion .button[data-piece="n"]::before {
+  content: "\265E\FE0E" / "";
+}
+
+.solution .chip {
+  min-height: 36px;
+  min-width: 52px;
+  font-weight: 600;
+}
+
+.solution .chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@media (max-width: 899px) {
+  .content:has(> .puzzle-play) {
+    padding: 8px 10px 24px;
+  }
+
+  .puzzle-play.puzzle {
+    gap: 0;
+  }
+
+  .puzzle-play .puzzle-head {
+    margin-bottom: 8px;
+    padding: 8px 12px;
+  }
+
+  .puzzle-play .puzzle-head h1 {
+    margin-bottom: 4px;
+    font-size: 21px;
+  }
+
+  .puzzle-play .puzzle-head > p.muted {
+    margin-bottom: 2px;
+  }
+
+  .puzzle-play .puzzle-status {
+    margin: 10px 0;
+  }
+
+  /* The next step first and full width, the rest side by side under it. */
+  .puzzle-play .puzzle-result .actions {
+    margin: 10px 0;
+  }
+
+  .puzzle-play .puzzle-result .actions .button {
+    flex: 1 1 40%;
+  }
+
+  .puzzle-play .puzzle-result .actions .button:first-child {
+    flex-basis: 100%;
+  }
+}
+
+/* Catalog: the recommended puzzle leads. */
+.puzzle-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(ellipse at 85% 60%, #246b52, transparent 55%),
+    linear-gradient(115deg, #123e30, #10543f);
+  color: #fffdf1;
+}
+
+.puzzle-hero > div {
+  flex: 1 1 220px;
+}
+
+.puzzle-hero h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+}
+
+.puzzle-hero p {
+  margin: 4px 0 0;
+  color: #e2efe6;
+}
+
+.puzzle-emblem {
+  color: #ffe0a1;
+  font: 44px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.puzzle-hero .button {
+  min-height: 46px;
+  padding: 0 24px;
+  border-color: #ffe0a1;
+  background: #ffe0a1;
+  color: #143b2e;
+  font-weight: 700;
+}
+
+.puzzle-hero .button:focus-visible {
+  outline: 3px solid #fff3d2;
+  outline-offset: 3px;
+}
+
+.puzzle-catalog .table-wrap,
+.puzzle-author .table-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.puzzle-catalog .table :is(th, td),
+.puzzle-author .table :is(th, td) {
+  padding-left: 14px;
+}
+
+.puzzle-catalog tbody a,
+.puzzle-author tbody a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.puzzle-catalog tbody tr:hover,
+.puzzle-author tbody tr:hover {
+  background: var(--wash);
+}
+
+@media (max-width: 700px) {
+  .puzzle-catalog .table.stack tr,
+  .puzzle-author .table.stack tr {
+    padding: 10px 12px;
+  }
+
+  .puzzle-catalog .filters > * {
+    flex: 1 1 100%;
+  }
+
+  .puzzle-catalog .select {
+    margin: 0 0 12px;
+  }
+
+  .puzzle-hero .button {
+    width: 100%;
+  }
+}
+
+/* Authoring: the preview stays in view next to a long form. */
+@media (min-width: 900px) {
+  .puzzle-editor .puzzle > .puzzle-board {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.puzzle-editor h1 {
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
+const account = require("./account.cjs");
 // Design 03: the card ahead of the lesson list points at the first unfinished lesson.
-module.exports = async ({
+module.exports = async (context) => {
+  const {
   register,
   tag,
   btn,
@@ -14,7 +16,7 @@ module.exports = async ({
   mobile,
   password,
   t,
-}) => {
+  } = context;
   const p = await register();
   await mobile(p);
   await p.locator("input[value=rules]").check();
@@ -104,4 +106,5 @@ module.exports = async ({
   await goto(again, "/admin");
   await again.getByText(t("errors.permission_denied"), { exact: true }).waitFor();
   step("profile, teacher application, changed password, email login, role guard");
+  await account(context);
 };

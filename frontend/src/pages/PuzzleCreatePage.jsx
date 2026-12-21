@@ -9,6 +9,7 @@ import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import LoadError from "../components/LoadError.jsx";
 import FormField from "../components/FormField.jsx";
+import "../puzzles.css";
 
 const EMPTY = { title: "", difficulty: "1200", position_fen: "", solution: "", themes: "" };
 
@@ -85,7 +86,7 @@ export default function PuzzleCreatePage() {
   if (!form) return error ? <LoadError error={error} onRetry={retry} /> : <p className="muted">{t("common.loading")}</p>;
 
   return (
-    <section>
+    <section className="puzzle-editor">
       {id && (
         <p>
           <Link to={listPath}>← {t(fromAdmin ? "admin.nav.puzzles" : "puzzles.mine")}</Link>

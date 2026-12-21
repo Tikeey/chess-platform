@@ -41,13 +41,23 @@ module.exports = async (scene) => {
   await p.locator("main select").selectOption("beginner");
   await see(p, "tbody tr");
   assert.ok((await p.locator("tbody td:nth-child(2)").allInnerTexts()).every((x) => Number(x) < 1200));
+  // Opening a puzzle creates no attempt; the panel says that the first move will be rated.
+  let attempts = 0;
+  const countAttempts = (r) => r.method() === "POST" && r.url().includes("/attempts/") && attempts++;
+  p.on("request", countAttempts);
   await goto(p, "/puzzles/1");
   await see(p, "[role=note]");
+  await see(p, ".puzzle-fact.is-rated");
+  await see(p, ".side-mark.white");
+  assert.equal(attempts, 0);
+  p.off("request", countAttempts);
   assert.ok((await p.locator(".puzzle h1").innerText()).startsWith(t("puzzles.puzzle") + " #"));
   await move(p, "f8f7");
   await see(p, ".puzzle-status.failed");
+  assert.match(await p.locator(".puzzle-delta span").innerText(), /^-\d+$/);
   await btn(p, "puzzles.showSolution").click();
   await see(p, ".solution-moves");
+  await see(p, '.solution-moves [aria-current="step"]');
   await goto(p, "/onboarding");
   await p.getByText(t("onboarding.unavailable"), { exact: true }).waitFor();
   await goto(p, "/puzzles");
@@ -81,4 +91,5 @@ module.exports = async (scene) => {
   assert.equal(await p.locator("tbody .result-solved").count(), 9);
   step("ten distinct rated tasks, next puzzle, calibration, solved filter");
   await require("./placement.cjs")(scene);
+  await require("./mode.cjs")(scene);
 };

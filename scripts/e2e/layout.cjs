@@ -263,7 +263,7 @@ module.exports = async ({ password, fill, page, login, register, fresh, language
         const brand = p.getByRole("link", { name: t("app.name"), exact: true });
         assert.equal(await brand.count(), 1, `${lang}: the brand has no name, ${where}`);
         const named = (await p.locator("a.brand > span:last-child").boundingBox()).width > 2;
-        assert.equal(named, width >= 360 || lang === "en", `${lang}: the brand text, ${where}`);
+        assert.ok(named, `${lang}: the brand text, ${where}`); // "64 Squares" fits everywhere
         const controls = p.locator(".lang-switch button, .menu-toggle");
         assert.equal(await controls.count(), width < 1024 ? 4 : 3);
         for (const control of await controls.all()) {
@@ -387,8 +387,16 @@ module.exports = async ({ password, fill, page, login, register, fresh, language
   await page.waitForURL(url("/puzzles"));
   await page.locator('.menu-toggle[aria-expanded="false"]').waitFor();
   await size(page, 1366, 768);
+  const rect = (selector) => page.locator(selector).first().boundingBox();
+  const header = [await rect(".account-name"), await rect("header .lang-switch"), await rect("header.topbar")];
   await page.locator(".account-name").click();
   await see(page, "#account-panel a[href='/profile']");
+  assert.deepEqual([await rect(".account-name"), await rect("header .lang-switch"), await rect("header.topbar")], header, "the header moved");
+  const panel = await rect("#account-panel");
+  assert.ok(Math.abs(panel.x + panel.width - header[0].x - header[0].width) <= 1, `${lang}: the menu is not under the right edge`);
+  assert.ok(panel.y >= header[0].y + header[0].height, `${lang}: the menu does not open downwards`);
+  const [profile, logout] = [await rect("#account-panel a[href='/profile']"), await rect("#account-panel button")];
+  assert.ok(logout.y >= profile.y + profile.height, `${lang}: the actions are not one under another`);
   await page.keyboard.press("Escape");
   await page.locator("#account-panel").waitFor({ state: "hidden" });
   step("menu");

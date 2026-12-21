@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { AdminSearch, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
+import { AdminSearch, Empty, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
 import LoadError from "../../components/LoadError.jsx";
 import StaleGuard from "../../components/StaleGuard.jsx";
@@ -10,7 +10,7 @@ import StaleGuard from "../../components/StaleGuard.jsx";
 // (an admin may create public courses there); delete uses DELETE /api/classes/<id>/.
 export default function AdminClassesPage() {
   const { t } = useTranslation();
-  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, setTyping, page } = useAdminList("/admin/classes/", ["type"]);
+  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, reset, setTyping, page } = useAdminList("/admin/classes/", ["type"]);
 
   return (
     <section>
@@ -27,12 +27,12 @@ export default function AdminClassesPage() {
       <FormErrors messages={errors} />
       <LoadError error={loadError} onRetry={reload} saved={saved} />
       {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("admin.empty")}</p>}
+      {data?.count === 0 && !stale && !loadError && <Empty onReset={Object.values(filters).some(Boolean) ? reset : undefined} />}
       {data?.count > 0 && (
         <StaleGuard stale={stale}>
-          <p className="muted small">{t("admin.found", { count: data.count })}</p>
+          <p className="admin-count">{t("admin.found", { count: data.count })}</p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table stack">
               <thead>
                 <tr>
                   <th>{t("admin.classes.name")}</th>
@@ -47,11 +47,11 @@ export default function AdminClassesPage() {
                 {data.results.map((classroom) => (
                   <tr key={classroom.id}>
                     <td className="cell-name">
-                      <Link to={`/classes/${classroom.id}`}>{classroom.title}</Link>{" "}
+                      <Link id={`row-${classroom.id}`} to={`/classes/${classroom.id}`}>{classroom.title}</Link>{" "}
                       <span className={`badge type-${classroom.type}`}>{t(`classes.type.${classroom.type}`)}</span>
                     </td>
-                    <td className="cell-person">{classroom.owner}</td>
-                    <td>
+                    <td data-label={t("admin.classes.owner")} className="cell-person">{classroom.owner}</td>
+                    <td data-label={t("admin.classes.members")}>
                       {classroom.members_count}
                       {classroom.pending_count > 0 && (
                         <span className="badge status-pending">
@@ -59,15 +59,15 @@ export default function AdminClassesPage() {
                         </span>
                       )}
                     </td>
-                    <td>
-                      <Link to={`/admin/lessons?class=${classroom.id}`}>{classroom.lessons_count}</Link>
+                    <td data-label={t("admin.nav.lessons")}>
+                      <Link className="count-link" to={`/admin/lessons?class=${classroom.id}`}>{classroom.lessons_count}</Link>
                     </td>
-                    <td className="mono">{classroom.join_code ?? "—"}</td>
+                    <td data-label={t("admin.classes.code")} className="mono">{classroom.join_code ?? "—"}</td>
                     <td className="cell-actions">
-                      <Link className="button small ghost" to={`/classes/${classroom.id}/edit`}>
+                      <Link aria-describedby={`row-${classroom.id}`} className="button small ghost" to={`/classes/${classroom.id}/edit`}>
                         {t("common.edit")}
                       </Link>
-                      <button type="button" className="button small danger" disabled={busy.has(classroom.id)} onClick={() => remove(classroom.id, `/classes/${classroom.id}/`, classroom.title)}>
+                      <button type="button" aria-describedby={`row-${classroom.id}`} className="button small danger" disabled={busy.has(classroom.id)} onClick={() => remove(classroom.id, `/classes/${classroom.id}/`, classroom.title)}>
                         {t("common.delete")}
                       </button>
                     </td>

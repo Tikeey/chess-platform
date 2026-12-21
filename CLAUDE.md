@@ -205,7 +205,8 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 
 **Decided 2026-12-15 (in code: `apps/onboarding`):**
 - A new account lands on the placement test after registration. It can be **skipped** and taken later from the profile or the home page, but **only once** and only **before the first rated puzzle attempt**. Accounts that existed before the feature (and the demo accounts) count as done.
-- Questionnaire: **experience** (new / rules / regular / club) and **goal** (basics / tactics / endgame / tournaments). Stored with the test; it does not change the rating, it only orders the **recommended public courses** (level match first, then goal keywords).
+- Questionnaire: **experience** (new / rules / regular / club) and **goals**, one or more of basics / tactics / endgame / tournaments (changed 2026-12-21). Stored with the test; they do not change the rating, they only order the **recommended public courses** (level match first, then the number of matching goal keywords).
+- The three puzzles are shown together and can be solved **in any order**; an unfinished one resumes where it stopped (changed 2026-12-21).
 - The 3 puzzles are picked **at random**, one from each band in `ONBOARDING_BANDS` (900–1100, 1300–1500, 1700–1900), from Lichess puzzles the user has not tried. Only the first attempt at each counts; test attempts are never Elo-rated. A test puzzle opened from anywhere counts as a test attempt.
 - When the third puzzle is finished, one `RatingEvent` with reason `onboarding` and delta `-200 × mistakes` is written (even 0, for the audit trail).
 - The level shown in the profile is always computed from the current rating (`User.level`); the test stores the starting level.
@@ -382,7 +383,7 @@ The exam needs **5+ entities with PK and FK**. These 14 tables exist in the data
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
 | User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, onboarding (pending/skipped/calibrating/done), access_tier (free/premium), premium_since, created_at | — |
-| OnboardingTest | id (PK), experience, goal, status, mistakes, initial_rating, level, started_at, finished_at | user_id → User (unique) |
+| OnboardingTest | id (PK), experience, goals, status, mistakes, initial_rating, level, started_at, finished_at | user_id → User (unique) |
 | OnboardingTask | id (PK), position | test_id → OnboardingTest, task_id → Task, attempt_id → Attempt (nullable) |
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
 | Class (model Classroom) | id (PK), title, description, type (public/private), join_code, level | owner_id → User |
@@ -489,7 +490,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET /api/auth/me/` | anyone | `{"user": {...}}` or `{"user": null}` |
 | `PATCH /api/auth/me/` | logged in | update `language`, `timezone` |
 | `GET /api/onboarding/` | logged in | onboarding `status`, `can_start`, the test with per-puzzle results, `recommended` courses, fresh `user` |
-| `POST /api/onboarding/` | logged in | `{experience, goal}` → start the test (3 puzzles); 409 `onboarding_unavailable` if not allowed |
+| `POST /api/onboarding/` | logged in | `{experience, goals: [...]}` → start the test (3 puzzles); 409 `onboarding_unavailable` if not allowed |
 | `POST /api/onboarding/skip/` | logged in | skip for now (only while `pending`) |
 | `GET /api/plan/` | logged in | `access_tier`, `premium_since`, `needs_premium_to_join`, `price`, `currency`, `user` (6.9 stub) |
 | `POST /api/plan/upgrade/`, `/api/plan/cancel/` | logged in | switch to Premium / Free at once, no payment; 409 `plan_unchanged` |
@@ -568,6 +569,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-21 | The platform is named **64 Squares**. Placement: several goals, puzzles in any order (6.1). Log in and sign up are dialogs over the guest home page; the routes are unchanged |
 | 2026-12-20 | The exam demo runs locally with Docker Compose. Public launch is deferred until the user explicitly reopens it. |
 | 2026-12-20 | Standardize UI terminology in section 6.8. Translate generic Lichess labels while preserving authored titles and identifiers. |
 | 2026-12-19 | Placement closes when the first rated attempt is created, even if the move request is interrupted. Warn before the move. Opening the board alone keeps placement available. Elo changes only at completion. |

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, timedApi } from "../api/client.js";
@@ -53,14 +53,24 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  // Switches the UI language and, for a logged-in user, saves it to the profile.
+  // Switches the UI language and, for a logged-in user, saves it to the profile. Quick
+  // choices are saved one after another, so the last one wins on the server and on screen.
+  const wantedLanguage = useRef(null);
+  const languageQueue = useRef(Promise.resolve());
   const setLanguage = useCallback(
-    async (code) => {
-      if (user) {
-        await timedApi("/auth/me/", { method: "PATCH", body: { language: code } });
-        setUser((current) => current?.id === user.id ? { ...current, language: code } : current);
-      }
-      await changeLanguage(code);
+    (code) => {
+      wantedLanguage.current = code;
+      const run = languageQueue.current.then(async () => {
+        if (wantedLanguage.current !== code) return;
+        if (user) {
+          await timedApi("/auth/me/", { method: "PATCH", body: { language: code } });
+          if (wantedLanguage.current !== code) return;
+          setUser((current) => current?.id === user.id ? { ...current, language: code } : current);
+        }
+        await changeLanguage(code);
+      });
+      languageQueue.current = run.catch(() => {});
+      return run;
     },
     [user],
   );

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { AdminSearch, Pager, useAdminList } from "../../components/AdminParts.jsx";
+import { AdminSearch, Empty, Pager, useAdminList } from "../../components/AdminParts.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
 import LoadError from "../../components/LoadError.jsx";
 import StaleGuard from "../../components/StaleGuard.jsx";
@@ -10,7 +10,7 @@ import StaleGuard from "../../components/StaleGuard.jsx";
 // (from the classes table); edit and delete reuse the lesson endpoints.
 export default function AdminLessonsPage() {
   const { t } = useTranslation();
-  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, setTyping, page } = useAdminList("/admin/lessons/", ["class"]);
+  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, reset, setTyping, page } = useAdminList("/admin/lessons/", ["class"]);
   const classTitle = filters.class && data?.results[0]?.classroom.title;
 
   return (
@@ -35,10 +35,10 @@ export default function AdminLessonsPage() {
       <FormErrors messages={errors} />
       <LoadError error={loadError} onRetry={reload} saved={saved} />
       {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("admin.empty")}</p>}
+      {data?.count === 0 && !stale && !loadError && <Empty onReset={Object.values(filters).some(Boolean) ? reset : undefined} />}
       {data?.count > 0 && (
         <StaleGuard stale={stale}>
-          <p className="muted small">{t("admin.found", { count: data.count })}</p>
+          <p className="admin-count">{t("admin.found", { count: data.count })}</p>
           <div className="table-wrap">
             <table className="table stack">
               <thead>
@@ -54,7 +54,7 @@ export default function AdminLessonsPage() {
                 {data.results.map((lesson) => (
                   <tr key={lesson.id}>
                     <td className="cell-name">
-                      <Link to={`/lessons/${lesson.id}`}>{lesson.title}</Link>
+                      <Link id={`row-${lesson.id}`} to={`/lessons/${lesson.id}`}>{lesson.title}</Link>
                     </td>
                     <td data-label={t("admin.lessons.class")} className="cell-name">
                       <button type="button" className="link-button" onClick={() => setFilter("class", String(lesson.classroom.id))}>
@@ -64,10 +64,10 @@ export default function AdminLessonsPage() {
                     <td data-label={t("admin.lessons.level")}>{lesson.level_no ?? "—"}</td>
                     <td data-label={t("admin.nav.puzzles")}>{lesson.tasks_count}</td>
                     <td className="cell-actions">
-                      <Link className="button small ghost" to={`/lessons/${lesson.id}/edit`}>
+                      <Link aria-describedby={`row-${lesson.id}`} className="button small ghost" to={`/lessons/${lesson.id}/edit`}>
                         {t("common.edit")}
                       </Link>
-                      <button type="button" className="button small danger" disabled={busy.has(lesson.id)} onClick={() => remove(lesson.id, `/lessons/${lesson.id}/`, lesson.title)}>
+                      <button type="button" aria-describedby={`row-${lesson.id}`} className="button small danger" disabled={busy.has(lesson.id)} onClick={() => remove(lesson.id, `/lessons/${lesson.id}/`, lesson.title)}>
                         {t("common.delete")}
                       </button>
                     </td>

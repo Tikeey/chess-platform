@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Chess Platform",
+    "name": "64 Squares",
     "tagline": "Learn chess at your own pace. Take courses, solve puzzles and track your rating."
   },
   "language": {
@@ -30,7 +30,8 @@
     "pageOf": "Page {{page}} of {{pages}}",
     "edit": "Edit",
     "delete": "Delete",
-    "save": "Save"
+    "save": "Save",
+    "close": "Close"
   },
   "home": {
     "title": "Chess, step by step",
@@ -156,7 +157,9 @@
       "language": "Interface language",
       "active": "Active (can log in)",
       "newPassword": "New password",
-      "newPasswordHint": "Leave this field blank to keep the current password."
+      "newPasswordHint": "Leave this field blank to keep the current password.",
+      "account": "Account",
+      "access": "Access and settings"
     },
     "classes": {
       "search": "Title, description or teacher",
@@ -188,7 +191,8 @@
       "deleteHint": "You cannot delete a puzzle if another user has attempted it or if it appears in a lesson, assignment or placement test.",
       "editTitle": "Edit puzzle",
       "locked": "Someone has already attempted this puzzle. You can edit all fields except the position and solution."
-    }
+    },
+    "resetFilters": "Reset filters"
   },
   "errors": {
     "position_changed": "The position has changed. Refresh the board.",
@@ -624,7 +628,7 @@
     "title": "Placement test",
     "intro": "Answer two questions and solve three puzzles. Your puzzle results determine your starting rating and level. Your answers help us recommend courses.",
     "experienceQuestion": "How well do you play?",
-    "goalQuestion": "What would you like to focus on?",
+    "goalQuestion": "What would you like to focus on? Choose any number",
     "experience": {
       "new": "I am just learning how the pieces move",
       "rules": "I know the rules",
@@ -640,7 +644,7 @@
     "rules": "You start with 1500 points and lose 200 for each failed puzzle. Your starting rating will be between 900 and 1500. Only your first attempt at each puzzle counts.",
     "start": "Start test",
     "skip": "Skip for now",
-    "testIntro": "Try the puzzles in order. Each one is harder than the last. It’s fine if you don’t solve all three.",
+    "testIntro": "Solve the puzzles in any order; you can return to an unfinished one. It’s fine if you don’t solve all three.",
     "puzzleN": "Puzzle {{n}} of 3",
     "solve": "Solve",
     "resume": "Continue",
@@ -662,7 +666,12 @@
     "stepResult": "Result",
     "stepDone": "done",
     "progress": "Finished: {{done}} of 3",
-    "later": "Up next"
+    "band": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "notStarted": "Not started"
   },
   "search": {
     "title": "Search",

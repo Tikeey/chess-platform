@@ -1,14 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { AdminSearch, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
+import { AdminSearch, Empty, FilterTabs, Pager, useAdminList } from "../../components/AdminParts.jsx";
 import FormErrors from "../../components/FormErrors.jsx";
 import LoadError from "../../components/LoadError.jsx";
 import StaleGuard from "../../components/StaleGuard.jsx";
 
 export default function AdminPuzzlesPage() {
   const { t } = useTranslation();
-  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, setTyping, page } = useAdminList("/admin/puzzles/", ["source"]);
+  const { data, stale, loadError, saved, errors, reload, remove, busy, filters, setFilter, reset, setTyping, page } = useAdminList("/admin/puzzles/", ["source"]);
 
   return (
     <section>
@@ -26,12 +26,12 @@ export default function AdminPuzzlesPage() {
       <FormErrors messages={errors} />
       <LoadError error={loadError} onRetry={reload} saved={saved} />
       {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("admin.empty")}</p>}
+      {data?.count === 0 && !stale && !loadError && <Empty onReset={Object.values(filters).some(Boolean) ? reset : undefined} />}
       {data?.count > 0 && (
         <StaleGuard stale={stale}>
-          <p className="muted small">{t("admin.found", { count: data.count })}</p>
+          <p className="admin-count">{t("admin.found", { count: data.count })}</p>
           <div className="table-wrap">
-            <table className="table stack">
+            <table className="table stack puzzles-table">
               <thead>
                 <tr>
                   <th>{t("puzzles.puzzle")}</th>
@@ -46,7 +46,7 @@ export default function AdminPuzzlesPage() {
                 {data.results.map((task) => (
                   <tr key={task.id}>
                     <td className="cell-name">
-                      <Link to={`/puzzles/${task.id}`}>{task.title}</Link>
+                      <Link id={`row-${task.id}`} to={`/puzzles/${task.id}`}>{task.title}</Link>
                     </td>
                     <td data-label={t("puzzles.ratingLabel")}>{task.difficulty}</td>
                     <td data-label={t("admin.puzzles.sourceLabel")} className="cell-person">
@@ -56,10 +56,10 @@ export default function AdminPuzzlesPage() {
                     <td data-label={t("admin.puzzles.solution")} className="mono small">{task.solution.join(" ")}</td>
                     <td data-label={t("admin.puzzles.attempts")}>{task.attempts_count}</td>
                     <td className="cell-actions">
-                      <Link className="button small ghost" to={`/admin/puzzles/${task.id}`}>
+                      <Link aria-describedby={`row-${task.id}`} className="button small ghost" to={`/admin/puzzles/${task.id}`}>
                         {t("common.edit")}
                       </Link>
-                      <button type="button" className="button small danger" disabled={busy.has(task.id)} onClick={() => remove(task.id, `/admin/puzzles/${task.id}/`, task.title)}>
+                      <button type="button" aria-describedby={`row-${task.id}`} className="button small danger" disabled={busy.has(task.id)} onClick={() => remove(task.id, `/admin/puzzles/${task.id}/`, task.title)}>
                         {t("common.delete")}
                       </button>
                     </td>

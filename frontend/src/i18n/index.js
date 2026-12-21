@@ -13,6 +13,8 @@ export const LANGUAGES = [
 
 const STORAGE_KEY = "language";
 const DEFAULT_LANGUAGE = "ru";
+const FADE_MS = 90; // each half of the transition; the same time as in styles.css
+let latestTurn = 0;
 
 function storedLanguage() {
   try {
@@ -25,13 +27,23 @@ function storedLanguage() {
 
 // Until auth exists, the choice lives in localStorage.
 // Once the user is logged in, it will also be saved to the profile (section 6.8).
-export function changeLanguage(code) {
+export async function changeLanguage(code) {
   try {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
     // Storage can be unavailable (private mode); the switch still works for this tab.
   }
-  return i18n.changeLanguage(code);
+  const turn = ++latestTurn;
+  const root = globalThis.document?.getElementById?.("root"); // absent in the Node tests
+  const fade =
+    root && code !== i18n.resolvedLanguage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (fade) {
+    root.classList.add("lang-fading");
+    await new Promise((resolve) => setTimeout(resolve, FADE_MS));
+    if (turn !== latestTurn) return; // a later choice finishes the transition
+  }
+  await i18n.changeLanguage(code);
+  root?.classList.remove("lang-fading");
 }
 
 i18n.on("languageChanged", (lng) => {

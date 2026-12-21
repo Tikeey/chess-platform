@@ -155,7 +155,7 @@ erDiagram
         bigint id PK
         bigint user_id FK,UK
         varchar experience
-        varchar goal
+        json goals
         varchar status
         smallint mistakes
         int initial_rating

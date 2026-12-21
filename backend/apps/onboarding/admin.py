@@ -11,7 +11,7 @@ class OnboardingTaskInline(admin.TabularInline):
 
 @admin.register(OnboardingTest)
 class OnboardingTestAdmin(admin.ModelAdmin):
-    list_display = ["user", "status", "experience", "goal", "initial_rating", "level"]
+    list_display = ["user", "status", "experience", "goals", "initial_rating", "level"]
     list_filter = ["status", "level"]
     raw_id_fields = ["user"]
     inlines = [OnboardingTaskInline]

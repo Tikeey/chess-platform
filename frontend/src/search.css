@@ -1,0 +1,36 @@
+.search-page .teacher-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.search-page .teacher-classes .chip,
+.search-page .teacher-head strong,
+.search-page [role="tabpanel"] {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.search-page .teacher-classes .chip {
+  white-space: normal;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .search-page table.table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .search-page :is(th, td) {
+    padding: 10px 5px;
+    white-space: normal;
+  }
+
+  .search-page :is(th, td):first-child {
+    width: 40%;
+  }
+
+  .search-page .badge {
+    white-space: normal;
+  }
+}

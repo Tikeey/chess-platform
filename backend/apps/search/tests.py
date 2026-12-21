@@ -92,6 +92,40 @@ class SearchTests(TestCase):
             [c["title"] for c in teachers[0]["classes"]], ["Chess club A", "Chess club pending"]
         )
 
+    def test_localized_theme_names_and_id_labels(self):
+        for word in ("Fork", "ВИЛКА", "Шанышқы", "ШАНЫШҚЫ", "Puzzle #abc12", "Есеп #ABC12", "Задача #abc12"):
+            with self.subTest(word=word):
+                self.assertEqual(self.titles(self.search(word), "puzzles"), [self.fork.title])
+        for query in ("##", "abc#", "wrong#abc12", "Задача #"):
+            with self.subTest(query=query):
+                self.assertEqual(self.titles(self.search(query), "puzzles"), [])
+
+    def test_inactive_teacher_is_not_listed(self):
+        self.teacher.is_active = False
+        self.teacher.save(update_fields=["is_active"])
+        self.assertEqual(self.search("kasp")["results"]["teachers"]["count"], 0)
+
+    def test_cyrillic_and_kazakh_content_and_whitespace(self):
+        self.public.title = "Шахмат үйірмесі"
+        self.public.description = "Разбор партий"
+        self.public.save()
+        self.teacher.username = "Мұғалім"
+        self.teacher.save()
+        self.assertEqual(self.titles(self.search("  ШАХМАТ   ҮЙІРМЕСІ ")), [self.public.title])
+        self.assertEqual(self.titles(self.search("РАЗБОР")), [self.public.title])
+        self.assertEqual(self.search("МҰҒАЛІМ")["results"]["teachers"]["count"], 1)
+
+    def test_long_query_and_literal_wildcards(self):
+        self.assertEqual(len(self.search("x" * 500)["query"]), 100)
+        self.assertFalse(any(row["count"] for row in self.search("%_")["results"].values()))
+
+    def test_teacher_cards_do_not_include_private_data(self):
+        teacher = self.search("forkmaster")["results"]["teachers"]["items"][0]
+        self.assertNotIn("email", teacher)
+        self.assertEqual(teacher["classes"], [
+            {"id": self.hidden.pk, "title": self.hidden.title, "type": "private"}
+        ])
+
     def test_students_and_admins_are_not_teachers(self):
         self.assertEqual(self.search("stud")["results"]["teachers"]["count"], 0)
         self.assertEqual(self.search("admin")["results"]["teachers"]["count"], 0)

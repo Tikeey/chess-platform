@@ -1,5 +1,7 @@
 # Browser rehearsal
 
+Run `node scripts/e2e/run.cjs en,ru,kk search` against the isolated seeded stack to check global search. The long-name, reordered response and failed-request cases use browser interception. After editing puzzle theme translations, run `python scripts/search_labels.py` from the repository root and include the updated backend vocabulary. Verify it with `python scripts/search_labels.py --check`.
+
 Run `node scripts/e2e/run.cjs ru,kk,en session` on the isolated stack to check delayed placement responses and language changes across logins.
 
 Run from the repository root on Windows with Node, Microsoft Edge, Docker Compose supporting !override and !reset, and the regular project images built locally. The application has no additional production dependencies. Install the runner in a separate temporary folder. The browser project uses its own PostgreSQL volume and publishes only Vite on loopback. Do not use a personal database. The scenarios create test accounts, classes and attempts.

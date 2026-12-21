@@ -102,18 +102,13 @@ function TeacherRequestCard() {
 // running or may still be taken, so those states are read, never guessed from the rating.
 function NextStep({ user }) {
   const { t } = useTranslation();
-  const { updateUser } = useAuth();
+  const { updatePlacement } = useAuth();
   const unfinished = ["pending", "skipped"].includes(user.onboarding);
   const onboarding = useLoad(
     async (isCurrent) => {
       const data = await timedApi("/onboarding/");
       // Another tab may have moved the account on; the header card follows.
-      if (isCurrent() && data.status !== user.onboarding) {
-        // Only what placement decides: the rest of this answer may be older than the
-        // account here (a language saved while the read was on its way).
-        const { id, onboarding, rating, level } = data.user;
-        updateUser((current) => (current?.id === id ? { ...current, onboarding, rating, level } : current));
-      }
+      if (isCurrent() && data.status !== user.onboarding) updatePlacement(data.user);
       return data;
     },
     unfinished ? `${user.id}:${user.onboarding}` : null,

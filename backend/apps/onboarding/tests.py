@@ -11,7 +11,7 @@ from apps.rating.models import RatingEvent
 from .models import OnboardingTest
 
 FEN = "7k/6pp/8/8/8/8/8/RR4K1 w - - 0 1"  # a1a8 mates; g1f2 is legal but wrong
-ANSWERS = {"experience": "rules", "goal": "tactics"}
+ANSWERS = {"experience": "rules", "goals": ["tactics"]}
 
 
 def make_task(n, difficulty):
@@ -118,7 +118,52 @@ class FlowTests(OnboardingTestCase):
 
     def test_questionnaire_is_validated(self):
         response = self.client.post("/api/onboarding/", {"experience": "grandmaster"}, format="json")
-        self.assertEqual(response.json()["fields"], {"experience": ["invalid_choice"], "goal": ["required"]})
+        self.assertEqual(response.json()["fields"], {"experience": ["invalid_choice"], "goals": ["required"]})
+
+
+class GoalTests(OnboardingTestCase):
+    def post(self, **answers):
+        return self.client.post("/api/onboarding/", {"experience": "rules", **answers}, format="json")
+
+    def test_several_goals_are_saved_without_repeats(self):
+        state = self.post(goals=["endgame", "tactics", "endgame"]).json()
+        self.assertEqual(state["test"]["goals"], ["endgame", "tactics"])
+
+    def test_one_old_style_goal_is_a_list_of_one(self):
+        self.assertEqual(self.post(goal="basics").json()["test"]["goals"], ["basics"])
+
+    def test_goals_are_required_and_known(self):
+        self.assertEqual(self.post(goals=[]).status_code, 400)
+        self.assertEqual(self.post(goals=["chess960"]).status_code, 400)
+        self.assertEqual(OnboardingTest.objects.count(), 0)
+
+
+class OrderTests(OnboardingTestCase):
+    def test_hard_easy_medium_writes_the_rating_once(self):
+        tasks = self.start().json()["test"]["tasks"]
+        self.play(tasks[2]["id"], correct=False)
+        self.play(tasks[0]["id"], correct=True)
+        self.assertFalse(RatingEvent.objects.filter(user=self.user).exists())
+        self.assertEqual(self.play(tasks[1]["id"], correct=True)["rating"], 1300)
+        self.play(tasks[2]["id"], correct=True)  # a retry after the test
+        events = RatingEvent.objects.filter(user=self.user, reason="onboarding")
+        self.assertEqual([(e.delta, e.rating_after) for e in events], [(-200, 1300)])
+
+    def test_two_unfinished_puzzles_keep_their_positions(self):
+        # Two student moves each, so a puzzle can be left in the middle.
+        Task.objects.update(position_fen="7k/8/8/8/8/8/8/R5K1 w - - 0 1", solution_moves="a1a7 h8g8 a7a8")
+        tasks = self.start().json()["test"]["tasks"]
+        ids = [task["id"] for task in tasks]
+        positions = {}
+        for task_id in (ids[2], ids[0]):
+            attempt = self.client.post(f"/api/puzzles/{task_id}/attempts/", {}, format="json").json()
+            data = self.client.post(f"/api/attempts/{attempt['id']}/moves/", {"uci": "a1a7"}, format="json").json()
+            positions[task_id] = data["attempt"]["fen"]
+        state = self.get()["test"]["tasks"]
+        self.assertEqual([task["id"] for task in state], ids)
+        self.assertEqual([task["result"] for task in state], ["in_progress", None, "in_progress"])
+        for task_id, fen in positions.items():
+            self.assertEqual(self.client.get(f"/api/puzzles/{task_id}/").json()["attempt"]["fen"], fen)
 
 
 class SkipTests(OnboardingTestCase):
@@ -205,6 +250,17 @@ class RecommendationTests(OnboardingTestCase):
             self.play(task["id"], correct=False)  # 900: beginner; goal: tactics
         titles = [course["title"] for course in self.get()["recommended"]]
         self.assertEqual(titles, ["Tactics for beginners", "Endgame basics", "Advanced play"])
+
+    def test_every_chosen_goal_counts_and_the_level_still_wins(self):
+        admin = User.objects.create_user("admin", "a@example.com", "pw-12345678", role="admin")
+        for title, level in [("Tactics and endgame", "advanced"), ("A plain course", "beginner"),
+                             ("Endgame tactics", "beginner"), ("Tactics only", "beginner")]:
+            Classroom.objects.create(title=title, type="public", level=level, owner=admin)
+        self.client.post("/api/onboarding/", {"experience": "new", "goals": ["tactics", "endgame"]}, format="json")
+        for task in self.get()["test"]["tasks"]:
+            self.play(task["id"], correct=False)
+        titles = [course["title"] for course in self.get()["recommended"]]
+        self.assertEqual(titles, ["Endgame tactics", "Tactics only", "A plain course"])
 
     def test_beginner_courses_while_the_level_is_unknown(self):
         admin = User.objects.create_user("admin", "a@example.com", "pw-12345678", role="admin")

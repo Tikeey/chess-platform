@@ -5,8 +5,26 @@ import { NavLink, Outlet, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import useLoad from "../hooks/useLoad.js";
+import Icon from "./Icon.jsx";
+import "../pages/admin/admin.css";
 
 const PAGE_SIZE = 20; // AdminPagination.page_size on the server
+
+// Icons the shared set does not have; kept here so Icon.jsx stays untouched.
+const PATHS = {
+  users: "M13 8A4 4 0 1 1 5 8A4 4 0 1 1 13 8M2 21Q2 15 9 15T16 21M16 4.5A4 4 0 0 1 16 11.5M18 15.5Q22 16.5 22 21",
+  teacherRequests: "M2 9L12 4 22 9 12 14ZM6 11.5V17Q12 21 18 17V11.5M22 9V15",
+};
+const SHARED = { overview: "home", classes: "classes", lessons: "assignments", puzzles: "puzzles" };
+
+export function AdminIcon({ name }) {
+  if (SHARED[name]) return <Icon name={SHARED[name]} />;
+  return (
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
 
 const SECTIONS = [
   ["", "overview"],
@@ -27,7 +45,8 @@ export function AdminLayout() {
         <p className="admin-nav-title">{t("admin.title")}</p>
         {SECTIONS.map(([path, key]) => (
           <NavLink key={key} to={`/admin${path ? `/${path}` : ""}`} end={!path}>
-            {t(`admin.nav.${key}`)}
+            <AdminIcon name={key} />
+            <span>{t(`admin.nav.${key}`)}</span>
           </NavLink>
         ))}
       </nav>
@@ -68,6 +87,8 @@ export function useAdminList(path, filterNames = []) {
     setParams(next, { replace: true });
   }
 
+  const reset = () => setParams(new URLSearchParams(), { replace: true });
+
   const filters = Object.fromEntries(
     ["q", ...filterNames].map((name) => [name, params.get(name) ?? ""]),
   );
@@ -102,6 +123,7 @@ export function useAdminList(path, filterNames = []) {
     busy,
     filters,
     setFilter,
+    reset,
     setTyping,
     page,
   };
@@ -117,15 +139,18 @@ export function AdminSearch({ value, onChange, onPending, placeholder }) {
     return () => clearTimeout(timer);
   }, [text, value, onChange]);
   return (
-    <input
-      type="search"
-      className="admin-search"
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      placeholder={placeholder}
-      aria-label={placeholder}
-      maxLength={100}
-    />
+    <span className="admin-search-box">
+      <Icon name="search" />
+      <input
+        type="search"
+        className="admin-search"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        maxLength={100}
+      />
+    </span>
   );
 }
 
@@ -145,6 +170,22 @@ export function FilterTabs({ name, value, options, onChange, labelKey }) {
           {option ? t(`${labelKey}.${option}`) : t("admin.all")}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Nothing to show. `onReset` is offered when a search or a filter may be the reason.
+export function Empty({ message, onReset }) {
+  const { t } = useTranslation();
+  return (
+    <div className="admin-empty">
+      <span aria-hidden="true">♞</span>
+      <p>{message ?? t("admin.empty")}</p>
+      {onReset && (
+        <button type="button" className="button small ghost" onClick={onReset}>
+          {t("admin.resetFilters")}
+        </button>
+      )}
     </div>
   );
 }

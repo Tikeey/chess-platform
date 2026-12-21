@@ -99,7 +99,7 @@ module.exports = async ({ register, tag, btn, step, submit, move, solve, see, t,
   await see(p, ".onboarding-steps a");
   await p.reload();
   await stage(p, 1, 1);
-  assert.equal(await p.locator(".onboarding-steps a").count(), 1);
+  assert.equal(await p.locator(".onboarding-steps a").count(), 2); // any unfinished one
   await home(p);
   await running(p, "after one puzzle");
   assert.deepEqual((await json(p, "/onboarding/")).test.tasks.map((task) => task.id), tasks);
@@ -206,4 +206,24 @@ module.exports = async ({ register, tag, btn, step, submit, move, solve, see, t,
   assert.ok(!(await q.locator(".club-level").innerText()).includes(t("levels.unknown")));
   assert.deepEqual(reads, [], "a finished account does not read the test");
   step("skip, start, finish: the usual hero");
+
+  // Any order: the hard puzzle, then the easy one, then the medium one.
+  const r = await register(`${tag}order`);
+  const ordered = await startTest(r);
+  assert.equal(await r.locator(".onboarding-steps a").count(), 3);
+  for (const [done, index] of [[0, 2], [1, 0], [2, 1]]) {
+    await r.locator(`.onboarding-steps a[href="/puzzles/${ordered[index]}?onboarding=1"]`).click();
+    if (index === 2) await failPuzzle(r);
+    else await solve(r);
+    await r.locator('.actions a[href="/onboarding"]').click();
+    if (done < 2) {
+      await r.locator(".onboarding-steps a").first().waitFor();
+      await r.reload();
+      await stage(r, 1, done + 1);
+      assert.deepEqual((await json(r, "/onboarding/")).test.tasks.map((task) => task.id), ordered);
+    }
+  }
+  await see(r, ".onboarding-result");
+  assert.equal(await r.locator(".onboarding-result .big-number").innerText(), "1300");
+  step("placement in the order hard, easy, medium");
 };

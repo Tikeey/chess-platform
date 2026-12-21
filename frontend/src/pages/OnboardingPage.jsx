@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -12,15 +12,19 @@ import useLoad from "../hooks/useLoad.js";
 const EXPERIENCE = ["new", "rules", "regular", "club"];
 const GOALS = ["basics", "tactics", "endgame", "tournaments"];
 
-function Choice({ name, options, value, onChange, legend }) {
+// One answer (radio) or several (checkboxes); `value` is then a list.
+function Choice({ name, group = name, options, value, onChange, legend, multiple = false }) {
   const { t } = useTranslation();
+  const chosen = (option) => (multiple ? value.includes(option) : value === option);
+  const pick = (option) =>
+    onChange(!multiple ? option : chosen(option) ? value.filter((v) => v !== option) : [...value, option]);
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
       {options.map((option) => (
-        <label key={option} className={value === option ? "selected" : ""}>
-          <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} />
-          {t(`onboarding.${name}.${option}`)}
+        <label key={option} className={chosen(option) ? "selected" : ""}>
+          <input type={multiple ? "checkbox" : "radio"} name={name} value={option} checked={chosen(option)} onChange={() => pick(option)} />
+          {t(`onboarding.${group}.${option}`)}
         </label>
       ))}
     </fieldset>
@@ -30,15 +34,21 @@ function Choice({ name, options, value, onChange, legend }) {
 function Questionnaire({ state, onState }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [answers, setAnswers] = useState({ experience: "", goal: "" });
+  const [answers, setAnswers] = useState({ experience: "", goals: [] });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   async function send(path, body) {
     setBusy(true);
     setError(null);
     try {
       const next = await api(path, { method: "POST", body });
+      if (!active.current) return;
       onState(next);
       if (next.status === "skipped" && !next.test) navigate("/", { replace: true });
     } catch (err) {
@@ -49,7 +59,7 @@ function Questionnaire({ state, onState }) {
   }
 
   const { form, fields } = error ? describeError(error, t) : { form: [], fields: {} };
-  const ready = answers.experience && answers.goal;
+  const ready = answers.experience && answers.goals.length > 0;
 
   return (
     <form
@@ -60,7 +70,7 @@ function Questionnaire({ state, onState }) {
       }}
     >
       <p className="lead">{t("onboarding.intro")}</p>
-      <FormErrors messages={[...form, ...(fields.experience ?? []), ...(fields.goal ?? [])]} />
+      <FormErrors messages={[...form, ...(fields.experience ?? []), ...(fields.goals ?? [])]} />
       <Choice
         name="experience"
         legend={t("onboarding.experienceQuestion")}
@@ -69,11 +79,13 @@ function Questionnaire({ state, onState }) {
         onChange={(experience) => setAnswers({ ...answers, experience })}
       />
       <Choice
-        name="goal"
+        multiple
+        name="goals"
+        group="goal"
         legend={t("onboarding.goalQuestion")}
         options={GOALS}
-        value={answers.goal}
-        onChange={(goal) => setAnswers({ ...answers, goal })}
+        value={answers.goals}
+        onChange={(goals) => setAnswers({ ...answers, goals })}
       />
       <p className="onboarding-rules">{t("onboarding.rules")}</p>
       <div className="actions">
@@ -114,9 +126,11 @@ function Stages({ current }) {
 
 const finished = (task) => task.result === "solved" || task.result === "failed";
 
+// The three puzzles, one per difficulty band (easiest first), solved in any order.
+const BANDS = ["easy", "medium", "hard"];
+
 function TestSteps({ test }) {
   const { t } = useTranslation();
-  const current = test.tasks.findIndex((task) => !finished(task));
   return (
     <>
       <p className="lead">{t("onboarding.testIntro")}</p>
@@ -124,29 +138,30 @@ function TestSteps({ test }) {
         {t("onboarding.progress", { done: test.tasks.filter(finished).length })}
       </p>
       <ol className="onboarding-steps">
-        {test.tasks.map((task, index) => (
-          <li key={task.id} className={index === current ? "current" : finished(task) ? "done" : "upcoming"}>
-            <span className="step-mark" aria-hidden="true">
-              {index + 1}
-            </span>
-            <span className="step-name">
-              <strong>{t("onboarding.puzzleN", { n: index + 1 })}</strong>
-              <span className="muted small">
-                {t("puzzles.ratingLabel")}: {task.difficulty}
+        {test.tasks.map((task, index) => {
+          const started = task.result === "in_progress";
+          return (
+            <li key={task.id} className={finished(task) ? "done" : started ? "current" : "upcoming"}>
+              <span className="step-mark" aria-hidden="true">
+                {index + 1}
               </span>
-            </span>
-            {task.result === "solved" && <span className="badge result-solved">{t("puzzles.result_solved")}</span>}
-            {task.result === "failed" && <span className="badge result-failed">{t("puzzles.result_failed")}</span>}
-            {index > current && current >= 0 && !finished(task) && (
-              <span className="muted small">{t("onboarding.later")}</span>
-            )}
-            {index === current && (
-              <Link className="button" to={`/puzzles/${task.id}?onboarding=1`}>
-                {task.result === "in_progress" ? t("onboarding.resume") : t("onboarding.solve")}
-              </Link>
-            )}
-          </li>
-        ))}
+              <span className="step-name">
+                <strong id={`placement-${task.id}`}>{t("onboarding.puzzleN", { n: index + 1 })}</strong>
+                <span className="muted small">
+                  {t(`onboarding.band.${BANDS[index]}`)} · {t("puzzles.ratingLabel")}: {task.difficulty}
+                </span>
+              </span>
+              <span className={`badge result-${task.result ?? "new"}`}>
+                {t(finished(task) || started ? `puzzles.result_${task.result}` : "onboarding.notStarted")}
+              </span>
+              {!finished(task) && (
+                <Link className="button" to={`/puzzles/${task.id}?onboarding=1`} aria-describedby={`placement-${task.id}`}>
+                  {started ? t("onboarding.resume") : t("onboarding.solve")}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </>
   );
@@ -195,17 +210,17 @@ function Result({ state }) {
 // Placement test after registration (CLAUDE.md 6.1): questionnaire → 3 puzzles → result.
 export default function OnboardingPage() {
   const { t } = useTranslation();
-  const { updateUser } = useAuth();
+  const { updatePlacement } = useAuth();
   const load = useLoad(async (isCurrent) => {
     const data = await api("/onboarding/");
-    if (isCurrent()) updateUser(data.user);
+    if (isCurrent()) updatePlacement(data.user);
     return data;
   }, "onboarding");
   const state = load.data;
 
   function apply(data) {
     load.setData(data);
-    updateUser(data.user);
+    updatePlacement(data.user);
   }
 
   if (!state) {

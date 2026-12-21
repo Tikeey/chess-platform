@@ -59,6 +59,11 @@ module.exports = async ({ page, lang, base, tag, t, mobile, step }) => {
     // Also when the section is already open: the menu link clears its search and filters.
     await page.waitForURL((url) => url.pathname === pathname && url.search === "", { timeout: TIMEOUT });
     await heading(title);
+    // The address changes before the page renders; typing earlier would be wiped.
+    await eventually(async () => {
+      const box = main().locator("input.admin-search");
+      return (await box.count()) === 0 || (await box.inputValue()) === "";
+    }, "the section opens with an empty search");
     await checkLanguage();
   }
 
@@ -214,6 +219,25 @@ module.exports = async ({ page, lang, base, tag, t, mobile, step }) => {
     await search(student.email);
     await found(1);
     await visible(row(student.name).locator(".badge.premium"));
+  }
+
+  // An empty result offers a way back; the admin cannot delete or demote themself.
+  async function emptyStateAndSelfProtection() {
+    await openSection("users", "/admin/users");
+    await search(`nobody${id}`);
+    await nothingFound();
+    await main().getByRole("button", { name: t("admin.resetFilters"), exact: true }).click();
+    await page.waitForURL((url) => url.search === "", { timeout: TIMEOUT });
+    await eventually(async () => (await main().locator("input.admin-search").inputValue()) === "", "the search is cleared");
+
+    await search("admin@demo.local");
+    await found(1);
+    assert.equal(await row("admin@demo.local").getByRole("button", { name: t("common.delete"), exact: true }).count(), 0);
+    await edit(row("admin@demo.local"));
+    await path(/^\/admin\/users\/\d+$/);
+    await visible(main().locator("#role"));
+    assert.ok(await main().locator("#role").isDisabled(), "own role is locked");
+    assert.ok(await main().locator("label.checkbox input").isDisabled(), "own account stays active");
   }
 
   // The new accounts work: both log in and ask for the teacher role; /admin is closed to them.
@@ -544,6 +568,7 @@ module.exports = async ({ page, lang, base, tag, t, mobile, step }) => {
     overview,
     createUsers,
     searchAndEditUsers,
+    emptyStateAndSelfProtection,
     sendTeacherRequests,
     reviewTeacherRequests,
     deactivateAndDeleteUsers,

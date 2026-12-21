@@ -65,7 +65,7 @@ export default function AdminUserFormPage() {
   return (
     <section>
       <p>
-        <Link to="/admin/users">← {t("admin.nav.users")}</Link>
+        <Link className="admin-back" to="/admin/users">← {t("admin.nav.users")}</Link>
       </p>
       <h1>{id ? t("admin.users.editTitle", { name: info?.username }) : t("admin.users.create")}</h1>
       {info && (
@@ -78,57 +78,63 @@ export default function AdminUserFormPage() {
           ].join(" · ")}
         </p>
       )}
-      <form className="form narrow" onSubmit={handleSubmit} noValidate>
+      <form className="form admin-form" onSubmit={handleSubmit} noValidate>
         <FormErrors messages={formErrors} />
-        <FormField id="username" label={t("auth.username")} value={form.username} onChange={update("username")} errors={fields.username} maxLength={150} required />
-        <FormField id="email" type="email" label={t("auth.email")} value={form.email} onChange={update("email")} errors={fields.email} required />
-        <div className="field">
-          <label htmlFor="role">{t("profile.role")}</label>
-          <select id="role" value={form.role} onChange={update("role")} disabled={isSelf}>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {t(`roles.${role}`)}
-              </option>
-            ))}
-          </select>
-          {isSelf && <p className="hint">{t("admin.users.selfHint")}</p>}
-          {fields.role && <p className="field-error">{fields.role.join(" ")}</p>}
-        </div>
-        <div className="field">
-          <label htmlFor="language">{t("admin.users.language")}</label>
-          <select id="language" value={form.language} onChange={update("language")}>
-            {Object.entries(LANGUAGES).map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="access_tier">{t("premium.planLabel")}</label>
-          <select id="access_tier" value={form.access_tier} onChange={update("access_tier")}>
-            {["free", "premium"].map((tier) => (
-              <option key={tier} value={tier}>
-                {t(`premium.plans.${tier}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <label className="checkbox">
-          <input type="checkbox" checked={form.is_active} onChange={update("is_active")} disabled={isSelf} />
-          {t("admin.users.active")}
-        </label>
-        <FormField
-          id="password"
-          type="password"
-          autoComplete="new-password"
-          label={id ? t("admin.users.newPassword") : t("auth.password")}
-          hint={id ? t("admin.users.newPasswordHint") : t("auth.passwordHint")}
-          value={form.password}
-          onChange={update("password")}
-          errors={fields.password}
-          required={!id}
-        />
+        <fieldset>
+          <legend>{t("admin.users.account")}</legend>
+          <FormField id="username" label={t("auth.username")} value={form.username} onChange={update("username")} errors={fields.username} maxLength={150} required />
+          <FormField id="email" type="email" label={t("auth.email")} value={form.email} onChange={update("email")} errors={fields.email} required />
+          <FormField
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            label={id ? t("admin.users.newPassword") : t("auth.password")}
+            hint={id ? t("admin.users.newPasswordHint") : t("auth.passwordHint")}
+            value={form.password}
+            onChange={update("password")}
+            errors={fields.password}
+            required={!id}
+          />
+        </fieldset>
+        <fieldset>
+          <legend>{t("admin.users.access")}</legend>
+          <div className="field">
+            <label htmlFor="role">{t("profile.role")}</label>
+            <select id="role" value={form.role} onChange={update("role")} disabled={isSelf}>
+              {ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {t(`roles.${role}`)}
+                </option>
+              ))}
+            </select>
+            {isSelf && <p className="hint">{t("admin.users.selfHint")}</p>}
+            {fields.role && <p className="field-error">{fields.role.join(" ")}</p>}
+          </div>
+          <div className="field">
+            <label htmlFor="language">{t("admin.users.language")}</label>
+            <select id="language" value={form.language} onChange={update("language")}>
+              {Object.entries(LANGUAGES).map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="access_tier">{t("premium.planLabel")}</label>
+            <select id="access_tier" value={form.access_tier} onChange={update("access_tier")}>
+              {["free", "premium"].map((tier) => (
+                <option key={tier} value={tier}>
+                  {t(`premium.plans.${tier}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <label className="checkbox">
+            <input type="checkbox" checked={form.is_active} onChange={update("is_active")} disabled={isSelf} />
+            {t("admin.users.active")}
+          </label>
+        </fieldset>
         <div className="actions">
           <button className="button" type="submit" disabled={submitting}>
             {submitting ? t("common.sending") : t("common.save")}

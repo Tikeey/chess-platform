@@ -1,5 +1,7 @@
 # Browser rehearsal
 
+Run `node scripts/e2e/run.cjs ru,kk,en session` on the isolated stack to check delayed placement responses and language changes across logins.
+
 Run from the repository root on Windows with Node, Microsoft Edge, Docker Compose supporting !override and !reset, and the regular project images built locally. The application has no additional production dependencies. Install the runner in a separate temporary folder. The browser project uses its own PostgreSQL volume and publishes only Vite on loopback. Do not use a personal database. The scenarios create test accounts, classes and attempts.
 
 ```powershell

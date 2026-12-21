@@ -11,7 +11,16 @@ from .models import Experience, Goal, OnboardingTest
 
 class StartSerializer(serializers.Serializer):
     experience = serializers.ChoiceField(choices=Experience.choices)
-    goal = serializers.ChoiceField(choices=Goal.choices)
+    goals = serializers.ListField(child=serializers.ChoiceField(choices=Goal.choices), allow_empty=False)
+
+    def to_internal_value(self, data):
+        # A page opened before the update still sends one `goal`.
+        if isinstance(data, dict) and "goals" not in data and "goal" in data:
+            data = {**data, "goals": [data["goal"]]}
+        return super().to_internal_value(data)
+
+    def validate_goals(self, goals):
+        return list(dict.fromkeys(goals))  # without repeats, in the chosen order
 
 
 def _courses(courses):
@@ -49,7 +58,7 @@ def state(request):
         data["test"] = {
             "status": test.status,
             "experience": test.experience,
-            "goal": test.goal,
+            "goals": test.goals,
             "tasks": tasks,
             "mistakes": test.mistakes,
             "initial_rating": test.initial_rating,
@@ -57,7 +66,7 @@ def state(request):
         }
     level = test.level if test and test.level else user.level
     if test is None or test.status == OnboardingTest.Status.COMPLETED:
-        data["recommended"] = _courses(services.recommended_courses(level, test and test.goal))
+        data["recommended"] = _courses(services.recommended_courses(level, test.goals if test else ()))
     return data
 
 

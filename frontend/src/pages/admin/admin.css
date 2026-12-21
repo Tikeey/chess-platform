@@ -1,0 +1,453 @@
+/* Admin panel (Design 06). Every rule is scoped under `.content > .admin`, which also lets
+   it outrank the older admin rules in styles.css whatever order the sheets load in. */
+
+/* Full width: the panel reaches the window edges and has one sidebar of its own. */
+.app:has(> .content > .admin) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.content:has(> .admin) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.content > .admin {
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  /* Down to the bottom of the window, however many rows the header takes. */
+  flex: 1;
+}
+
+/* Solid colours under the gradient and on the active link keep contrast measurable. */
+.content > .admin .admin-nav {
+  position: static;
+  gap: 6px;
+  padding: 22px 14px;
+  border: 0;
+  border-radius: 0;
+  background: #0f3a30 linear-gradient(160deg, #103e33, #0c2e26);
+  color: #f7f4df;
+}
+
+.content > .admin .admin-nav-title {
+  margin: 0 0 6px;
+  padding: 0 12px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.15);
+  color: #ffe0a1;
+  font: 700 18px/1.25 var(--display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.content > .admin .admin-nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  color: #e2eee7;
+  line-height: 1.25;
+}
+
+.content > .admin .admin-nav a:hover {
+  background: #1d4a3d;
+  color: #ffffff;
+}
+
+.content > .admin .admin-nav a.active {
+  background: #245041;
+  box-shadow: inset 3px 0 #ffe0a1;
+  color: #ffe0a1;
+  font-weight: 700;
+}
+
+.content > .admin .admin-nav a:focus-visible {
+  outline-color: #ffe0a1;
+}
+
+.content > .admin .admin-main {
+  container: admin / inline-size;
+  width: 100%;
+  max-width: 1400px;
+  justify-self: center;
+  padding: 28px clamp(14px, 2.6vw, 40px) 40px;
+}
+
+/* Toolbar: search and filters */
+.content > .admin .admin-filters {
+  margin: 8px 0 12px;
+  gap: 10px 14px;
+}
+
+.content > .admin .admin-search-box {
+  position: relative;
+  flex: 0 1 26rem;
+  display: flex;
+  align-items: center;
+}
+
+.content > .admin .admin-search-box .icon {
+  position: absolute;
+  left: 12px;
+  width: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.content > .admin .admin-search-box .admin-search {
+  width: 100%;
+  min-height: 42px;
+  padding-left: 38px;
+  background: var(--surface);
+}
+
+.content > .admin .admin-filters .tabs {
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.content > .admin .admin-filters .tabs button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 7px;
+}
+
+.content > .admin .admin-filters .tabs button:hover {
+  background: var(--wash);
+}
+
+.content > .admin .admin-filters .tabs button.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.content > .admin .admin-count {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.content > .admin .admin-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-card);
+  color: var(--muted);
+  text-align: center;
+}
+
+.content > .admin .admin-empty > span {
+  font: 40px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.content > .admin .admin-empty p {
+  margin: 0;
+}
+
+/* Tables */
+.content > .admin .table-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, rgb(127 127 127 / 0.4), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(127 127 127 / 0.4), transparent) right / 14px 100% no-repeat scroll,
+    var(--surface);
+}
+
+.content > .admin .table th {
+  padding: 12px 10px;
+  border-bottom-color: var(--line);
+  vertical-align: bottom;
+}
+
+.content > .admin .table td {
+  padding: 12px 10px;
+}
+
+.content > .admin .table th:first-child,
+.content > .admin .table td:first-child {
+  padding-left: 16px;
+}
+
+.content > .admin .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.content > .admin .table tbody tr:hover {
+  background: color-mix(in srgb, var(--wash) 45%, transparent);
+}
+
+.content > .admin .count-link {
+  display: inline-block;
+  min-width: 24px;
+}
+
+/* Pager */
+.content > .admin .pager .button {
+  min-height: 40px;
+}
+
+/* Overview */
+.content > .admin .stat-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.content > .admin .stat-card {
+  padding: 20px;
+  border-radius: var(--radius-card);
+}
+
+.content > .admin .stat-card .icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.content > .admin .stat-card:hover {
+  border-color: var(--accent);
+}
+
+.content > .admin .stat-card.attention {
+  border-color: var(--warn);
+}
+
+.content > .admin .stat-card.attention .icon {
+  background: #ffe0a1;
+  color: #143b2e;
+}
+
+.content > .admin .stat-value {
+  font-family: var(--display);
+  font-size: 38px;
+  line-height: 1.1;
+}
+
+/* User form */
+.content > .admin .admin-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  max-width: 900px;
+}
+
+.content > .admin .admin-form fieldset {
+  margin: 0;
+  padding: 8px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.content > .admin .admin-form legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.content > .admin .admin-form > :not(fieldset) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Narrow tables: a row becomes a card. The threshold follows the room beside the sidebar. */
+@container admin (max-width: 700px) {
+  .content > .admin .table.stack,
+  .content > .admin .table.stack tbody,
+  .content > .admin .table.stack td {
+    display: block;
+  }
+
+  .content > .admin .table.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .content > .admin .table.stack tr {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .content > .admin .table.stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .content > .admin .table.stack td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .content > .admin .table.stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .content > .admin .table.stack .cell-actions,
+  .content > .admin .table.stack .row-actions {
+    margin-top: 8px;
+  }
+
+  .content > .admin .cell-actions .button,
+  .content > .admin .row-actions .button {
+    min-height: 40px;
+  }
+
+  /* Puzzles: short values side by side, so twenty of them stay scannable. */
+  .content > .admin .puzzles-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .content > .admin .puzzles-table .cell-name,
+  .content > .admin .puzzles-table .mono,
+  .content > .admin .puzzles-table .cell-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .content > .admin {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .content > .admin .admin-nav {
+    padding-inline: 8px;
+  }
+
+  .content > .admin .admin-nav a {
+    gap: 8px;
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+
+  .content > .admin .admin-main {
+    padding-inline: 18px;
+  }
+
+  .content > .admin .table {
+    font-size: 14px;
+  }
+
+  .content > .admin .table th,
+  .content > .admin .table td {
+    padding-inline: 7px;
+  }
+
+  .content > .admin .table .cell-name {
+    min-width: 9rem;
+  }
+
+  .content > .admin .table .cell-person {
+    min-width: 6rem;
+  }
+
+  .content > .admin .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones and small tablets: the sidebar becomes a block of section links above the page. */
+@media (max-width: 800px) {
+  .content > .admin {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .content > .admin .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 4px;
+    padding: 10px;
+  }
+
+  .content > .admin .admin-nav a {
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .content > .admin .admin-main {
+    padding: 18px 14px 32px;
+  }
+
+  .content > .admin .admin-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content > .admin .admin-search-box {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .content > .admin .stat-grid {
+    gap: 10px;
+  }
+
+  .content > .admin .stat-card {
+    padding: 14px;
+  }
+
+  .content > .admin .stat-value {
+    font-size: 30px;
+  }
+}
+
+/* Reserve room for the full navigation labels on narrow phones. */
+@media (max-width: 389px) {
+  .content > .admin .admin-nav .icon {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .content > .admin .stat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The search icon would cut the longer placeholders on phones. */
+@media (max-width: 480px) {
+  .content > .admin .admin-search-box .icon {
+    display: none;
+  }
+
+  .content > .admin .admin-search-box .admin-search {
+    padding-left: 10px;
+  }
+}

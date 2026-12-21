@@ -9,7 +9,8 @@
 - While the test is running, rated puzzles are blocked, so the result is always 900..1500.
 - Without the test the level is unknown (`User.level` is None). The first rated puzzle closes
   the test ("calibrating"); after LEVEL_MIN_RATED rated puzzles the rating decides the level.
-- The questionnaire (experience, goal) is stored and only drives course recommendations.
+- The three puzzles can be solved in any order; the result is written once, after the last.
+- The questionnaire (experience, one or more goals) is stored and only drives course recommendations.
 """
 import random
 
@@ -63,14 +64,14 @@ def _pick_tasks(user):
 
 
 @transaction.atomic
-def start(user, experience, goal):
+def start(user, experience, goals):
     user = User.objects.select_for_update().get(pk=user.pk)
     existing = OnboardingTest.objects.filter(user=user).first()
     if existing and existing.status == OnboardingTest.Status.IN_PROGRESS:
         return existing
     if not can_start(user):
         raise Conflict(code="onboarding_unavailable")
-    test = OnboardingTest.objects.create(user=user, experience=experience, goal=goal)
+    test = OnboardingTest.objects.create(user=user, experience=experience, goals=goals)
     for position, task in enumerate(_pick_tasks(user)):
         OnboardingTask.objects.create(test=test, task=task, position=position)
     return test
@@ -156,17 +157,16 @@ def _calibrate(user_id):
     user.save(update_fields=["onboarding"])
 
 
-def recommended_courses(level, goal=None):
-    """Courses for beginners while the level is unknown. Public courses for this level first, then ones matching the goal."""
+def recommended_courses(level, goals=()):
+    """Courses for beginners while the level is unknown. Public courses for this level first,
+    then those matching more of the goals."""
     level = level or BEGINNER
-    keyword = GOAL_KEYWORDS.get(goal, "")
+    keywords = [GOAL_KEYWORDS[goal] for goal in goals if goal in GOAL_KEYWORDS]
 
-    def score(course):
+    def order(course):
         text = f"{course.title} {course.description}".lower()
-        return 2 * (course.level == level) + bool(keyword and keyword in text)
+        matches = sum(keyword in text for keyword in keywords)
+        return (course.level != level, -matches, course.title.lower())
 
-    courses = sorted(
-        Classroom.objects.filter(type=Classroom.Type.PUBLIC),
-        key=lambda course: (-score(course), course.title.lower()),
-    )
+    courses = sorted(Classroom.objects.filter(type=Classroom.Type.PUBLIC), key=order)
     return courses[:RECOMMENDED_COURSES]

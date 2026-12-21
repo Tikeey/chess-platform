@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, timedApi } from "../api/client.js";
@@ -11,13 +11,21 @@ export function AuthProvider({ children }) {
   const [sessionError, setSessionError] = useState(false);
   // undefined = still loading, null = anonymous, object = logged-in user.
   const [user, setUser] = useState(undefined);
+  // A new session gets an independent queue, even on a second login to the same account.
+  const languageQueue = useRef(Promise.resolve());
+  const languageTurn = useRef(0);
+  const resetLanguageQueue = useCallback(() => {
+    languageTurn.current++;
+    languageQueue.current = Promise.resolve();
+  }, []);
 
   const applyUser = useCallback((next) => {
+    resetLanguageQueue();
     setUser(next);
     if (next?.language && next.language !== i18n.resolvedLanguage) {
       changeLanguage(next.language);
     }
-  }, []);
+  }, [resetLanguageQueue]);
 
   useEffect(() => {
     let active = true;
@@ -49,18 +57,36 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    resetLanguageQueue();
     await api("/auth/logout/", { method: "POST" });
-    setUser(null);
-  }, []);
+    applyUser(null);
+  }, [applyUser, resetLanguageQueue]);
 
-  // Switches the UI language and, for a logged-in user, saves it to the profile.
+  // Switches the UI language and, for a logged-in user, saves it to the profile. Quick
+  // choices are saved one after another, so the last one wins on the server and on screen.
   const setLanguage = useCallback(
-    async (code) => {
-      if (user) {
-        await timedApi("/auth/me/", { method: "PATCH", body: { language: code } });
-        setUser((current) => current?.id === user.id ? { ...current, language: code } : current);
-      }
-      await changeLanguage(code);
+    (code) => {
+      const turn = ++languageTurn.current;
+      const run = languageQueue.current.then(async () => {
+        if (languageTurn.current !== turn) return;
+        if (user) {
+          try {
+            await timedApi("/auth/me/", {
+              method: "PATCH",
+              headers: { "X-Expected-User": String(user.id) },
+              body: { language: code },
+            });
+          } catch (error) {
+            if (languageTurn.current === turn) throw error;
+            return;
+          }
+          if (languageTurn.current !== turn) return;
+          setUser((current) => current?.id === user.id ? { ...current, language: code } : current);
+        }
+        await changeLanguage(code);
+      });
+      languageQueue.current = run.catch(() => {});
+      return run;
     },
     [user],
   );
@@ -70,12 +96,16 @@ export function AuthProvider({ children }) {
     setUser((current) => (current ? { ...current, ...progress } : current));
   }, []);
 
-  // A page that got a fresh user object from the API (e.g. after onboarding).
+  // Placement responses may predate a language or plan change.
+  const updatePlacement = useCallback(({ id, onboarding, rating, level }) => {
+    setUser((current) => current?.id === id ? { ...current, onboarding, rating, level } : current);
+  }, []);
+
   const updateUser = useCallback((next) => setUser(next), []);
 
   const value = useMemo(
-    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, updateProgress, updateUser }),
-    [user, login, register, logout, setLanguage, updateProgress, updateUser],
+    () => ({ user, loading: user === undefined, login, register, logout, setLanguage, updateProgress, updatePlacement, updateUser }),
+    [user, login, register, logout, setLanguage, updateProgress, updatePlacement, updateUser],
   );
 
   if (sessionError) {

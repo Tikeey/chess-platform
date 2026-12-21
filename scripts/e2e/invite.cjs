@@ -20,6 +20,12 @@ module.exports = async ({ fresh, base, lang, tag, language, fill, password }) =>
   }
   // A link in the top bar; on a narrow screen it is inside the menu.
   async function top(p, href) {
+    // The header is behind the dialog: close it first. The invitation must survive that.
+    if (await p.locator("dialog[open]").count()) {
+      await p.locator(".auth-close").click();
+      await p.waitForURL(url("/"));
+      await p.locator("dialog").waitFor({ state: "detached" });
+    }
     const toggle = p.locator("header .menu-toggle");
     if (await toggle.isVisible()) await toggle.click();
     await p.locator(`header .account a[href="${href}"]`).click();

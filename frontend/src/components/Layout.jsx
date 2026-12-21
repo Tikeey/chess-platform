@@ -117,10 +117,10 @@ function AccountMenu({ user, onLogout }) {
 
 function GuestLinks() {
   const { t } = useTranslation();
-  const { pathname, state } = useLocation();
-  // Between the two forms the return destination (a class invite, a protected page) is
-  // kept, as their own links do. Elsewhere there is nothing to carry.
-  const keep = pathname === "/login" || pathname === "/register" ? state : undefined;
+  const { state } = useLocation();
+  // The return destination (a class invite, a protected page) is kept between the two
+  // forms, also after the dialog was closed.
+  const keep = state?.from ? state : undefined;
   return (
     <div className="account">
       <Link className="button ghost" to="/login" state={keep}>

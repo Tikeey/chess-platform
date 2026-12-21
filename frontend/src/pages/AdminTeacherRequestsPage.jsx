@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client.js";
 import { describeError } from "../api/errors.js";
+import { Empty } from "../components/AdminParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import LoadError from "../components/LoadError.jsx";
 import useLoad from "../hooks/useLoad.js";
@@ -45,26 +46,28 @@ export default function AdminTeacherRequestsPage() {
     <section>
       <h1>{t("admin.teacherRequests.title")}</h1>
 
-      <div className="tabs" role="tablist" aria-label={t("admin.teacherRequests.filter")}>
-        {FILTERS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={filter === value}
-            className={filter === value ? "active" : ""}
-            onClick={() => setFilter(value)}
-          >
-            {t(`teacherRequest.status.${value}`)}
-          </button>
-        ))}
+      <div className="admin-filters">
+        <div className="tabs compact" role="tablist" aria-label={t("admin.teacherRequests.filter")}>
+          {FILTERS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={filter === value}
+              className={filter === value ? "active" : ""}
+              onClick={() => setFilter(value)}
+            >
+              {t(`teacherRequest.status.${value}`)}
+            </button>
+          ))}
+        </div>
       </div>
 
       <FormErrors messages={error ? describeError(error, t).form : []} />
 
       <LoadError error={loadError} onRetry={reload} saved={saved} />
       {items === null && !loadError && <p className="muted">{t("common.loading")}</p>}
-      {items?.length === 0 && !loadError && <p className="muted">{t("admin.teacherRequests.empty")}</p>}
+      {items?.length === 0 && !loadError && <Empty message={t("admin.teacherRequests.empty")} />}
       {items?.length > 0 && (
         <div className="table-wrap">
           <table className="table stack">
@@ -80,7 +83,7 @@ export default function AdminTeacherRequestsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td className="cell-person">{item.user.username}</td>
+                  <td id={`row-${item.id}`} className="cell-name">{item.user.username}</td>
                   <td data-label={t("auth.email")} className="cell-person">{item.user.email}</td>
                   <td data-label={t("teacherRequest.message")} className="wrap-text">{item.message || "—"}</td>
                   <td data-label={t("admin.teacherRequests.sent")} className="nowrap">{formatDate(item.created_at)}</td>
@@ -90,6 +93,7 @@ export default function AdminTeacherRequestsPage() {
                         <button
                           type="button"
                           className="button small"
+                          aria-describedby={`row-${item.id}`}
                           disabled={busy.has(item.id)}
                           onClick={() => decide(item.id, "approve")}
                         >
@@ -98,6 +102,7 @@ export default function AdminTeacherRequestsPage() {
                         <button
                           type="button"
                           className="button small danger"
+                          aria-describedby={`row-${item.id}`}
                           disabled={busy.has(item.id)}
                           onClick={() => decide(item.id, "reject")}
                         >

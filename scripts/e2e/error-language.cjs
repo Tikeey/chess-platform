@@ -17,8 +17,8 @@ module.exports = async ({ fresh, base, lang, language, fill }) => {
   await language(p);
 
   async function pick(code) {
-    await p.locator(".lang-switch button[title]").filter({ hasText: code.toUpperCase() }).click();
-    await p.locator(`html[lang=${code}] .lang-switch button.active:not(:disabled)`).waitFor();
+    await p.locator("dialog[open] .lang-switch button[title]").filter({ hasText: code.toUpperCase() }).click();
+    await p.locator(`html[lang=${code}] dialog[open] .lang-switch[aria-busy="false"] button.active`).waitFor();
   }
   const focused = () => p.evaluate(() => document.activeElement.id);
   const values = () => p.locator(".auth input").evaluateAll((inputs) => inputs.map((input) => input.value));

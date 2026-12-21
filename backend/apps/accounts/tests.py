@@ -137,6 +137,20 @@ class MeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.json()["user"])
 
+    def test_language_change_from_previous_account_tab(self):
+        previous = make_user("previous")
+        current = make_user("current")
+        self.client.force_login(current)
+        original = current.language
+        target = "kk" if original != "kk" else "en"
+        for account, expected_status in [(previous, 409), (current, 200)]:
+            response = self.client.patch(
+                reverse("me"), {"language": target}, format="json", HTTP_X_EXPECTED_USER=str(account.pk)
+            )
+            self.assertEqual(response.status_code, expected_status)
+            current.refresh_from_db()
+            self.assertEqual(current.language, original if account == previous else target)
+
     def test_update_language_and_timezone(self):
         self.client.force_login(make_user("player"))
         response = self.client.patch(

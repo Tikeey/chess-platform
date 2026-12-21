@@ -13,6 +13,8 @@ export const LANGUAGES = [
 
 const STORAGE_KEY = "language";
 const DEFAULT_LANGUAGE = "ru";
+const TEXT_RISE_MS = 300; // the same time as in styles.css
+let textRise;
 
 function storedLanguage() {
   try {
@@ -30,6 +32,15 @@ export function changeLanguage(code) {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
     // Storage can be unavailable (private mode); the switch still works for this tab.
+  }
+  const root = globalThis.document?.getElementById?.("root"); // absent in the Node tests
+  if (root && code !== i18n.resolvedLanguage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The new text rises into place (styles.css). A quick second choice starts it again.
+    clearTimeout(textRise);
+    root.classList.remove("lang-enter");
+    void root.offsetWidth;
+    root.classList.add("lang-enter");
+    textRise = setTimeout(() => root.classList.remove("lang-enter"), TEXT_RISE_MS);
   }
   return i18n.changeLanguage(code);
 }

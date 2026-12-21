@@ -104,6 +104,13 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         model = User
         fields = ["language", "timezone"]
 
+    def update(self, instance, validated_data):
+        # A simultaneous placement or plan change owns the other columns.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
+
     def validate_timezone(self, value):
         if value not in available_timezones():
             raise serializers.ValidationError("Unknown timezone.", code="invalid_timezone")

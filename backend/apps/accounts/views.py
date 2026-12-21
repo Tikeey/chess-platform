@@ -86,6 +86,10 @@ class MeView(APIView):
         return Response({"user": UserSerializer(user).data if user else None})
 
     def patch(self, request):
+        # Cookies are shared across tabs. A stale tab may still show the previous user.
+        expected = request.headers.get("X-Expected-User")
+        if expected is not None and expected != str(request.user.pk):
+            return Response({"code": "session_changed"}, status=status.HTTP_409_CONFLICT)
         serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()

@@ -93,6 +93,77 @@ module.exports = async ({ fresh, base, t, lang, tag, step, language, fill, passw
   }
   step("log in and sign up: sizes, keyboard, one submit, errors, invitation");
 
+  // The forms are a modal dialog over the guest page.
+  await p.goto(url("/login"));
+  const dialog = p.locator("dialog.auth[open]");
+  await dialog.waitFor();
+  const focusIn = (selector) => p.evaluate((s) => Boolean(document.activeElement.closest(s)), selector);
+  assert.equal(await p.evaluate(() => document.activeElement.id), "login", "focus on opening");
+  for (let i = 0; i < 12; i++) {
+    await p.keyboard.press("Tab");
+    assert.ok(!(await focusIn("header, .guest-home")), `${lang}: focus left the dialog`);
+  }
+  assert.ok(
+    await p.locator("header.topbar").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return !el.contains(document.elementFromPoint(box.x + 30, box.y + 30));
+    }),
+    `${lang}: the header can be clicked behind the dialog`,
+  );
+
+  // Quick changes of language: the last one wins, what was typed stays.
+  await fill(p, { login: "keep-me", password: "also-keep" });
+  const pick = (code) => dialog.locator(".lang-switch button[title]").filter({ hasText: code.toUpperCase() }).click();
+  // Halfway through the change the typed text and the boxes are as before.
+  await pick(lang === "ru" ? "en" : "ru");
+  await p.locator("#root.lang-enter").waitFor();
+  assert.deepEqual(
+    await p.locator("#login").evaluate((el) => [el.getAnimations().length, getComputedStyle(el).webkitTextFillColor === getComputedStyle(el).color]),
+    [0, true],
+    "typed text stays visible",
+  );
+  for (const code of ["ru", "kk", "en"]) await pick(code);
+  await p.locator("html[lang=en]").waitFor();
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator("html").getAttribute("lang"), "en");
+  assert.equal(await p.locator("#root.lang-enter").count(), 0);
+  assert.equal(await p.locator("#login").inputValue(), "keep-me");
+  assert.equal(await p.locator("#password").inputValue(), "also-keep");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.evaluate(() => {
+    window.faded = false;
+    new MutationObserver(() => (window.faded ||= document.getElementById("root").classList.contains("lang-enter")))
+      .observe(document.getElementById("root"), { attributes: true });
+  });
+  await pick(lang === "en" ? "ru" : lang);
+  await p.locator(`html[lang=${lang === "en" ? "ru" : lang}]`).waitFor();
+  assert.equal(await p.evaluate(() => window.faded), false, "no animation with reduced motion");
+  await pick(lang);
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+
+  // Escape and the button close it; the focus returns to the link that opens it.
+  for (const [path, how] of [["/login", () => p.keyboard.press("Escape")], ["/register", () => p.locator(".auth-close").click()]]) {
+    await p.goto(url(path));
+    await dialog.waitFor();
+    await how();
+    await p.waitForURL(url("/"));
+    await dialog.waitFor({ state: "detached" });
+    await p.waitForFunction((href) => document.activeElement.matches(`.guest-home a[href="${href}"]`), path);
+  }
+
+  // A small phone: the long form scrolls inside the dialog.
+  await p.setViewportSize({ width: 320, height: 560 });
+  await p.goto(url("/register"));
+  await dialog.waitFor();
+  await p.reload();
+  await dialog.waitFor();
+  await submit.scrollIntoViewIfNeeded();
+  const button = await submit.boundingBox();
+  assert.ok(button.y >= 0 && button.y + button.height <= 560, `${lang}: the sign up button cannot be reached`);
+  await noOverflow("dialog at 320x560");
+  await p.setViewportSize({ width: 1366, height: 768 });
+  step("auth dialog: focus, background, languages, close, small screen");
+
   const context = { fresh, base, lang, tag, language, fill, password };
   await require("./invite.cjs")(context);
   step("invitation through header, menu and form links, to the class card");

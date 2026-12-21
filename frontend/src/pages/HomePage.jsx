@@ -6,57 +6,13 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import knight from "../assets/club-knight.svg";
 import { DueDate, progressText } from "../components/AssignmentParts.jsx";
 import Icon from "../components/Icon.jsx";
-import ChessBoard from "../components/ChessBoard.jsx";
 import FormErrors from "../components/FormErrors.jsx";
+import GuestHome from "../components/GuestHome.jsx";
 import LoadError from "../components/LoadError.jsx";
 import useLoad from "../hooks/useLoad.js";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
 
 const MAX_ASSIGNMENTS = 3;
-const FEATURES = ["courses", "puzzles", "rating"];
-// A book diagram of a quiet opening (Italian game), only to show what the site is about.
-const GUEST_FEN = "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
-
-const FEATURE_ICONS = { courses: "classes", puzzles: "puzzles", rating: "leaderboard" };
-
-function GuestHome() {
-  const { t } = useTranslation();
-  return (
-    <section className="guest-home">
-      <div className="guest-hero">
-        <div className="guest-intro">
-          <p className="guest-eyebrow">{t("home.guestEyebrow")}</p>
-          <h1>{t("home.title")}</h1>
-          <p className="lead">{t("app.tagline")}</p>
-          <div className="actions">
-            <Link className="button" to="/register">
-              {t("auth.register")}
-            </Link>
-            <Link className="button ghost" to="/login">
-              {t("auth.login")}
-            </Link>
-          </div>
-        </div>
-        {/* Decoration: no focus, no clicks and nothing for a screen reader. */}
-        <div className="guest-diagram" inert aria-hidden="true">
-          <ChessBoard fen={GUEST_FEN} />
-        </div>
-      </div>
-      <ul className="guest-features">
-        {FEATURES.map((key) => (
-          <li key={key}>
-            <span className="feature-icon">
-              <Icon name={FEATURE_ICONS[key]} />
-            </span>
-            <h2>{t(`home.features.${key}.title`)}</h2>
-            <p>{t(`home.features.${key}.text`)}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 const GLYPHS = ["♞", "♛", "♜"];
 
 // One assignment on the home page. The title link covers the whole row.
@@ -145,14 +101,14 @@ function NextAssignments() {
 // for those accounts the hero reads the test itself.
 function Hero({ user }) {
   const { t } = useTranslation();
-  const { updateUser } = useAuth();
+  const { updatePlacement } = useAuth();
   const next = useNextPuzzle();
   const unfinished = ["pending", "skipped"].includes(user.onboarding);
   const onboarding = useLoad(
     async (isCurrent) => {
       const data = await timedApi("/onboarding/");
       // Another tab may have moved the account on; the rating card follows.
-      if (isCurrent() && data.status !== user.onboarding) updateUser(data.user);
+      if (isCurrent() && data.status !== user.onboarding) updatePlacement(data.user);
       return data;
     },
     unfinished ? `${user.id}:${user.onboarding}` : null,

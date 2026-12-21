@@ -38,7 +38,7 @@ class OnboardingTest(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="onboarding_test"
     )
     experience = models.CharField(max_length=16, choices=Experience.choices)
-    goal = models.CharField(max_length=16, choices=Goal.choices)
+    goals = models.JSONField(default=list)  # Goal values, at least one
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)
     mistakes = models.PositiveSmallIntegerField(null=True, blank=True)
     initial_rating = models.IntegerField(null=True, blank=True)

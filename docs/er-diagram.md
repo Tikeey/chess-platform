@@ -1,6 +1,6 @@
 # ER diagram
 
-The tables that really exist in the database (14 entities, generated from the Django models
+The v1.0.0 domain schema has 14 tables, 14 primary keys and 25 foreign keys (generated from Django models
 on 2026-12-19). Update it together with the models. Service columns of Django's user table
 (`first_name`, `last_name`, `is_staff`, `is_superuser`, `last_login`) and Django's own tables
 are left out. In the code, Class is the model `Classroom` and ClassMembership is `Membership`.

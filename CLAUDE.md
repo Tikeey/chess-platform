@@ -1,4 +1,4 @@
-# CLAUDE.md — Chess Learning Platform (working title)
+# CLAUDE.md — 64 Squares
 
 Read this project specification fully each session. Start with section 3 and [the shared agent handoff](docs/agent-handoff.md). Move resolved questions to the Decision Log.
 
@@ -6,7 +6,7 @@ Read this project specification fully each session. Start with section 3 and [th
 
 ## 1. How to work with the user (read first)
 
-- Two students own the project. Codex coordinates reviews. Claude Code is implementer A and the incoming agent is implementer B. Report gaps in this specification to the owner.
+- Two students own the project. Codex coordinates reviews. Claude Code is implementer A and the second agent is implementer B. Report gaps in this specification to the owner.
 - Section 13 (**Open Questions**) lists everything that is undecided. Before implementing anything that touches an open question, **stop and ask the user**. Offer 2–3 options with a recommendation, then record the answer in the Decision Log. Never silently invent behavior for an open question.
 - At the start of a session, check which open questions block the current task and ask about them first. Keep questions short and grouped.
 - During parallel work write separate stage reports. Codex updates shared status after review. Inspect the working tree before any Git operation.
@@ -56,69 +56,9 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status
 
-**Design integration.** Design 04 and 05 landed in PRs #20 and #21. Design 06 adds the 64 Squares identity, admin redesign, authentication dialogs and multiple placement goals. Session regression checks are in scripts/e2e/session.cjs. Back up the database before applying onboarding migration 0003. Rolling back that migration retains only the first goal. Next, audit search and rehearse the integrated demo in English. Read [docs/agent-handoff.md](docs/agent-handoff.md) before editing.
+**v1.0.0 exam release.** Design 01–07 is integrated, including the dashboard, auth dialogs, multi-goal placement, classes, lessons, assignments, board, profile, rankings, Premium, admin and multilingual search. See [exam guide](docs/exam.md) for the demonstration and checks. Use a fresh assignment with a future deadline. Keep rehearsal data separate. No public launch.
 
-### Earlier milestones
-
-**Interface stabilization, stage 2.1 (2026-12-20).** On `feature/ui-stabilization`, cut from `feature/translation-review` (PR #15, still open). Done: UI-01, 04, 05, 06, 10, 11, 15, 18 from `UI_UX_AUDIT.md`; details and remaining limits in `UI_FIXES_REPORT.md`, screenshots in `ui-audit-after/`. Codex accepted the visual part.
-
-**Review fixes 2.1.1 and adaptive layout 2.2 (2026-12-20).** Same branch: Codex's four remarks (handled records, outdated results, puzzle picker, wording) and UI-02, 03, 07, 08, 09, 12; details in `UI_FIXES_STAGE_2_2.md`, screenshots in `ui-audit-stage-2-2/`. Codex accepted 2.1.1. Stage 2.3 is not approved.
-
-**Review fixes 2.2.1 (2026-12-20).** Same branch: CR-05 (long names over assignment results), CR-06 (a late read undoing a later change), CR-07 (board below the window); details in `UI_FIXES_STAGE_2_2_1.md`.
-
-**Merged on 2026-12-20 at the user's request:** `feature/translation-review` and `feature/ui-stabilization` went into `main` together. Codex had not yet reviewed 2.2.1 at the time of the merge. Do not reuse either branch. Merged as PR #16 (`main` at `54ed446`).
-
-**Review fixes 2.2.2 (2026-12-20).** On `feature/ui-results-followup` from `main`: CR-05 for names up to 150 characters at every width, CR-08 (`npm test` broke the running Vite cache); details in `UI_FIXES_STAGE_2_2_2.md`. Accepted by Codex.
-
-**Guest polish 2.3 (2026-12-20).** Same branch: tab icon (UI-14), static diagram on the guest home page (R-01), more long-name checks, English rehearsal; details in `reports/UI_FIXES_STAGE_2_3.md`. Codex accepted 2.2.2 and 2.3 in full; no further interface fixes are needed. Both go into `main` through one PR from `feature/ui-results-followup`, merged by the user; do not reuse the branch afterwards.
-
-**Local exam demo (2026-12-20).** Next, rehearse in English on the exam computer using local Docker Compose. Verify offline startup with cached images and prepare a fresh assignment. Use an isolated test database for practice to preserve the demo account's first rated attempt.
-
-**Design 01, club dashboard (2026-12-20).** On `feature/club-dashboard` from `main` (PR #18): new palette and type, side rail on ordinary signed-in pages (from 1024px), new home page for new and returning students; no API or rule changes. Details in `reports/UI_DESIGN_01.md`. Codex accepted the concept; **Design 01.1** (home page while the placement test is running, brand wrapping) is in `reports/UI_DESIGN_01_1.md`. Codex accepted 01.1. **Design 02** (guest home, log in and sign up, placement test and result) is implemented on the same branch: `reports/UI_DESIGN_02.md`. Codex accepted the look and found two defects (invitation lost through the header links, error language); fixed in **Design 02.1**, `reports/UI_DESIGN_02_1.md`. Codex accepted Design 02.1.
-
-**Translation review (2026-12-20).** Codex and Claude Code reviewed all 555 UI strings in each of RU, KK and EN on `feature/translation-review`. All 15 Edge scenarios passed after fixing stale teacher request tabs and waiting for the board to accept moves. Placement failure messages were also checked in all three languages. The team can now review the wording in context. Create a fresh assignment during the exam as both existing deadlines are before Dec 22. No new features approved.
-
-**Previous milestone (2026-12-20).** Class catalog, small logic fixes and password change completed.
-
-**Branches.** The dashboard work follows PR #18. Use separate clean checkouts for parallel work. The owner handles merges unless explicitly delegated.
-
-**Merged on 2026-12-19 at the user’s request:** PR #14 (`feature/placement-integrity`) is in `main` at `e152f76`. The 15 Edge runs covered placement, practice, classrooms, network recovery and administration in RU/KK/EN. See PROJECT_REVIEW.md and scripts/e2e/README.md. Do not reuse the merged branch.
-
-**Done (demo items from section 5):**
-- 1 Registration, login, roles, teacher request: done
-- 2 Onboarding: questionnaire + 3 test puzzles → initial rating, level, recommended courses: done
-- 3 Private class (code / link, accept or reject): done; QR is not built (optional)
-- 4 Public course (levels, ordered lessons, puzzles after each lesson, progress): done
-- 5 Puzzle on the interactive board with server-side check: done
-- 6 Assignments with due dates, per-student results table for the teacher: done
-- 7 Rating: global Elo rating and ledger, class leaderboard (tab on every class) and class-to-class comparison (`/leaderboard` page): done
-- Search over classes, puzzles and teachers (`/search`, box in the header): done
-- Admin panel (`/admin`): overview, users, classes, lessons, puzzles, teacher requests: done
-- Paid-part stub: Free / Premium plans with a demo upgrade (`/premium`); private classes need Premium to join: done
-- Multilanguage: all three UI dictionaries reviewed. Lesson content and authored puzzle titles remain in English (6.8).
-
-**Roadmap (proposed to the user 2026-12-19; only stage 1 is approved, ask before each next one):**
-1. Class catalog with visible private classes, small logic fixes, password change: **done**
-2. Notifications: join requests and answers, new assignments, teacher role
-3. Student progress: rating chart, streak, activity calendar, strong and weak themes
-4. Puzzle of the day, open to guests
-5. Class life: announcements, QR code, weak themes of the class for the teacher
-6. Character: avatar, XP, piece badge (needs OQ-7)
-7. If time allows: course certificate, "work on mistakes", simplified underdog (OQ-4)
-
-No new features after the evening of 2026-12-21, only fixes.
-
-**Next steps**
-1. Follow the parallel design assignments above, then rehearse in English with a fresh assignment on the local demo stack.
-2. Keep OQ-4, OQ-7 and OQ-8 frozen pending a separate product decision.
-
-**Known gaps and to-dos:**
-- Students should confirm Kazakh chess terms and report any wording corrections.
-- Not built: QR codes, class materials (files), announcements, guest mode (Phase 2).
-- No CI; run the backend tests and `npm run check:i18n` before every commit.
-- After pulling: `docker compose up -d --build` (migrations run on start). **Never run `seed_demo --reset`, `flush` or `docker compose down -v` on the user's database unless the user asks for exactly that** (section 11, Database).
-- Demo students are active until 2027-01-01 in the user's database. To refresh them later: `docker compose exec backend python manage.py refresh_demo_activity` (only adds attempts for demo accounts).
-- Review backlog, if time allows: CI, login throttling, N+1 queries in `GET /api/assignments/`. Not before the exam: OQ-4, OQ-7, themes as a separate table, splitting the circular imports between puzzles, classes and onboarding.
+The implemented scope in sections 6–8 supersedes draft features and historical log entries. Guest access covers the landing page and auth. No guest practice, QR codes, file uploads for lessons, announcements, real payments, XP or streaks. Keep OQ-4, OQ-7 and OQ-8 frozen. Use the local demo volume without resetting it.
 
 ### Grading (40 points total)
 
@@ -138,8 +78,8 @@ No new features after the evening of 2026-12-21, only fixes.
 
 | Role | Description | Key permissions |
 |---|---|---|
-| Guest | Not logged in | Quick platform guide; a few sample puzzles (no saved progress, no rating); register / log in |
-| Student | Default role after registration | Join public classes; request to join private classes (code / link / QR); solve tasks; see own progress, rating, streak, calendar; edit profile and avatar |
+| Guest | Not logged in | Guest home, registration and login |
+| Student | Default role after registration | Join public classes; request to join private classes (code / link / catalog); solve tasks; see progress and rating, change language and password |
 | Teacher | Role granted by an admin after a request | Everything a student can do, plus: create **private** classes (public classes are admin-only), approve or reject join requests, publish materials, lessons (lectures) and assignments, create puzzles, see class results |
 | Admin | Platform administrator | Full CRUD on users, classes, lessons, tasks; the only role that creates **public** classes; review teacher requests; manage roles; moderate content |
 
@@ -157,8 +97,8 @@ Rules:
 |---|---|
 | Registration, login, roles | Functionality, Admin panel |
 | Onboarding (questionnaire + test puzzle, starting rating) | Functionality |
-| Classes: public (leveled courses) and private (code / link / QR + approve or reject) | Functionality |
-| Materials, lectures and assignments (Teams-like) | Functionality |
+| Classes: public (leveled courses) and private (code / link / catalog + approve or reject) | Functionality |
+| Markdown lessons, diagrams and assignments | Functionality |
 | Interactive chess puzzles | Functionality |
 | Rating with graded tasks | Functionality |
 | UI in 3 languages (Russian, Kazakh, English) | Multilanguage |
@@ -186,7 +126,7 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 
 1. Registration, login, roles, teacher request
 2. Onboarding: questionnaire + test puzzle → initial rating and level
-3. Private class: join by code / link (QR optional), teacher accepts or rejects
+3. Private class: join by code / link / catalog, teacher accepts or rejects
 4. Public course: levels, ordered lessons, puzzles after each lesson
 5. Solving a puzzle on the interactive board with server-side check
 6. Assignments with due dates, per-student results for the teacher
@@ -198,7 +138,7 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 ## 6. Domain rules
 
 ### 6.1 Onboarding and initial rating
-1. At registration the user fills a **short questionnaire**, then solves **3 test puzzles** of increasing difficulty.
+1. At registration the user fills a **short questionnaire**, then solves **3 test puzzles** from different difficulty bands in any order.
 2. Every new user starts with **1500** rating points (config constant).
 3. Each **failed test puzzle** counts as one mistake (same rule as 6.3: the first wrong move fails the puzzle) and subtracts **200** points (config constant). The initial rating is therefore between 900 and 1500. Onboarding puzzles do not go through the Elo formula.
 4. The result also sets the user's starting **level** (config thresholds): **beginner** < 1200, **intermediate** 1200–1399, **advanced** ≥ 1400. The level decides which tasks and public courses are recommended.
@@ -212,18 +152,18 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 - The level shown in the profile is always computed from the current rating (`User.level`); the test stores the starting level.
 
 **Changed 2026-12-19:**
-- **No level without evidence:** `User.level` is null ("not determined yet") until the test is finished. The first rated puzzle closes the test (`onboarding = calibrating`); after `LEVEL_MIN_RATED` = 10 rated puzzles the status becomes `done` and the rating gives the level. While it is unknown, beginner courses are recommended.
+- **No level without evidence:** `User.level` is null ("not determined yet") until the test is finished. Creating the first rated attempt closes the test (`onboarding = calibrating`); after `LEVEL_MIN_RATED` = 10 rated puzzles the status becomes `done` and the rating gives the level. While it is unknown, beginner courses are recommended.
 - **While the test is running, rated puzzles are blocked** (409 `onboarding_in_progress`), so the initial rating is always 900–1500.
 - A new user who came by a class invite (`/join/<code>`) returns to the invite after registration; the test is offered on the join and home pages.
 
 ### 6.2 Classes
 **Private class**
-- Created by a teacher. Students join by **code, link or QR code**, or from the catalog (below).
+- Created by a teacher. Students join by **code or link**, or from the catalog (below).
 - A join creates a **pending request**. The teacher (class creator) can **accept or reject** it.
 - **The card of a private class is visible to every logged-in user** (changed 2026-12-19: before, a class could be found only by its code, and nothing in the app told where to get one). Title, description, teacher, number of students and lessons, and average rating are shown in the catalog, the search and the class comparison, with a lock. Lessons, assignments, the leaderboard, the member list and the join code stay closed (404) until the request is accepted.
 - Anybody may send a request from the card; a free student sees a Premium banner instead (6.9). The code and the link remain as the teacher's direct invite.
 - A student can **withdraw** a pending request. A **declined** request stays in "My classes" for `JOIN_REJECTED_DAYS` = 7 days; the student may ask again after `JOIN_RETRY_HOURS` = 24. The owner can still **accept a declined** student (wrong click). The owner sees the rating and level of the applicant and the number of new requests on the class card.
-- Teams-like features: announcements/feed, materials (files, links), **lessons (lectures)**, assignments with due dates, results per student.
+- Class features include Markdown lessons with links, assignments with due dates and results per student.
 
 **Assignments** (decided 2026-12-08)
 - Only in **private** classes; the class owner (or an admin) creates, edits and deletes them. Up to 20 puzzles each, a title, optional Markdown instructions and a due date.
@@ -330,12 +270,12 @@ The exam requires accurate search over **2–3 entity types** with a clean UI.
 - UI: one search field; results split into three tabs with counts.
 - Backend: simple case-insensitive field search in PostgreSQL; respect visibility (do not leak private classes the user cannot see). Design it so that adding an entity type is easy.
 
-**In code (2026-12-15, `apps/search`):**
+**In v1.0.0 (`apps/search`)**
 - `GET /api/search/?q=` returns every type at once: `{"query", "results": {"classes"|"puzzles"|"teachers": {"count", "items"}}}`; `count` is the total, `items` the first `SEARCH_LIMIT` (20). Queries shorter than `SEARCH_MIN_QUERY` (2) return nothing.
 - Each type is a provider function in `services.PROVIDERS` plus a serializer in `views.SERIALIZERS`: adding a type means adding one of each.
 - Classes: title or description; every class, private ones as a locked card (6.2).
-- Puzzles: title, theme or exact Lichess id (the solution is never returned).
-- Teachers: users with the teacher role, by username; each comes with all their classes (there is no teacher profile page).
+- Puzzles match titles, raw themes, full translated theme labels and exact Lichess IDs (including localized # labels). Search never returns solutions. Normalize whitespace and limit input to 100 characters.
+- Teachers: active users with the teacher role, by username; each comes with all their classes (there is no teacher profile page).
 - Ranking: names that start with the query first, then the rest, alphabetically.
 - UI: a box in the header opens `/search?q=`; on the page the query updates as you type (300 ms pause); tabs with counts; with no tab chosen the first tab with results opens.
 
@@ -378,11 +318,11 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 
 ## 10. Data model
 
-The exam needs **5+ entities with PK and FK**. These 14 tables exist in the database; the full ER diagram with every column is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
+The exam needs **5+ entities with PK and FK**. These 14 domain tables exist in the database; the domain ER diagram is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
-| User | id (PK), username, email, password_hash, role, language, timezone, avatar, rating, onboarding (pending/skipped/calibrating/done), access_tier (free/premium), premium_since, created_at | — |
+| User | id (PK), username, email, password, role, language, timezone, avatar, rating, onboarding (pending/skipped/calibrating/done), access_tier (free/premium), premium_since, created_at | — |
 | OnboardingTest | id (PK), experience, goals, status, mistakes, initial_rating, level, started_at, finished_at | user_id → User (unique) |
 | OnboardingTask | id (PK), position | test_id → OnboardingTest, task_id → Task, attempt_id → Attempt (nullable) |
 | TeacherRequest | id (PK), status, created_at | user_id → User, reviewed_by → User |
@@ -480,7 +420,7 @@ Python is not installed on the host machine; run all backend commands inside the
 - Role checks: `apps/accounts/permissions.py` (`IsPlatformAdmin`, `IsTeacherOrAdmin`). The React `RequireAuth` guard only hides pages; the API is the real check.
 - Vite in Docker uses file polling (`VITE_USE_POLLING`), because file events from a Windows host do not reach the container.
 
-### API so far
+### API reference
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `POST /api/auth/register/` | anyone | create a student and log in |
@@ -529,7 +469,7 @@ Python is not installed on the host machine; run all backend commands inside the
 | `GET/PATCH/DELETE /api/assignments/<id>/` | viewer / owner or admin | assignment with puzzles; a student gets `my_progress` and a `result` per puzzle, the teacher gets `class_progress` |
 | `GET /api/assignments/<id>/results/` | owner, admin | the results table: one row per approved student, one cell per puzzle |
 
-### Still to add
+### Presentation artifacts
 - `docs/` is the students' area for presentation artifacts (section 3). `docs/er-diagram.md` is generated from the models by the agent.
 
 ---
@@ -569,6 +509,7 @@ Python is not installed on the host machine; run all backend commands inside the
 
 | Date | Decision |
 |---|---|
+| 2026-12-21 | v1.0.0 freezes the local exam release through Design 07. The database stays private and is independent of the tag. |
 | 2026-12-21 | The platform is named **64 Squares**. Placement: several goals, puzzles in any order (6.1). Log in and sign up are dialogs over the guest home page; the routes are unchanged |
 | 2026-12-20 | The exam demo runs locally with Docker Compose. Public launch is deferred until the user explicitly reopens it. |
 | 2026-12-20 | Standardize UI terminology in section 6.8. Translate generic Lichess labels while preserving authored titles and identifiers. |

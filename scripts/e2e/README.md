@@ -53,3 +53,5 @@ Two more suites cover stage 2.2 and the review before it. `refresh` checks that 
 The sixth suite, `ui`, covers the interface fixes: admin tables at 1366 and 1920, contrast in both themes, failed loads and recovery (it injects HTTP 500 in the browser), long usernames, titles and links on phones, the lesson editor sample and uncut labels at 360 pixels.
 
 Selected screens also check for horizontal overflow at 375 pixels. These checks do not evaluate typography, every translation or touch behavior on physical devices.
+
+Run `node scripts/e2e/run.cjs en,ru,kk notifications` separately on an isolated seed. The teacher publishes an assignment and aigerim opens it from the bell. The test checks panel bounds and read state across reloads.

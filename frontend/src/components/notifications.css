@@ -1,0 +1,81 @@
+.inbox { position: relative; flex: none; }
+.inbox button {
+  font: inherit;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.inbox .bell {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+  border-radius: 50%;
+}
+.inbox .bell:hover, .inbox .bell[aria-expanded=true] { background: var(--wash); }
+.bell span {
+  position: absolute;
+  right: -3px;
+  top: -1px;
+  padding: 0 4px;
+  min-width: 17px;
+  border-radius: 12px;
+  font: bold 11px/17px system-ui;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.inbox-panel {
+  position: absolute;
+  z-index: 50;
+  right: -40px;
+  top: calc(100% + 6px);
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(70dvh, 510px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .16);
+  color: var(--ink);
+}
+.compact .inbox-panel { right: -48px; }
+.inbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+}
+.inbox-head button { padding: 4px 0; font-size: .87rem; }
+.inbox-panel p { margin: 8px 14px 18px; color: var(--muted); }
+.inbox .notice {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: .94rem;
+}
+.inbox .fresh { background: var(--wash); box-shadow: inset 3px 0 var(--accent); }
+.inbox .notice:hover { text-decoration: underline; }
+.notice time, .notice small { display: block; font-size: .79rem; color: var(--muted); }
+.notice small { color: var(--accent); font-weight: bold; }
+@media (max-width: 410px) {
+  .compact:has(.inbox) .brand > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 900px) and (max-width: 1439px) {
+  .topbar:not(.toolbar) .topbar-right:has(.inbox) { gap: 6px; }
+  .topbar:not(.toolbar) .topbar-right:has(.inbox) .account-user { max-width: 6em; }
+}

@@ -7,6 +7,7 @@ import useDisclosure from "../hooks/useDisclosure.js";
 import useShell from "../hooks/useShell.js";
 import Icon from "./Icon.jsx";
 import LanguageSwitcher from "./LanguageSwitcher.jsx";
+import Notifications from "./Notifications.jsx";
 
 function Navigation({ user, icons = false }) {
   const { t } = useTranslation();
@@ -172,6 +173,7 @@ export default function Layout() {
         <header className="topbar compact">
           {brand}
           <LanguageSwitcher />
+          {user && <Notifications key={user.id} userId={user.id} />}
           <button
             ref={menu.buttonRef}
             type="button"
@@ -203,6 +205,7 @@ export default function Layout() {
           <div className="topbar-right">
             {user && <HeaderSearch wide={rail} />}
             <LanguageSwitcher />
+            {user && <Notifications key={user.id} userId={user.id} />}
             {user ? <AccountMenu user={user} onLogout={handleLogout} /> : user === null && <GuestLinks />}
           </div>
         </header>

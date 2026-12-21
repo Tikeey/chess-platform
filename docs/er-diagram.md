@@ -1,7 +1,7 @@
 # ER diagram
 
-The v1.0.0 domain schema has 14 tables, 14 primary keys and 25 foreign keys (generated from Django models
-on 2026-12-19). Update it together with the models. Service columns of Django's user table
+The current schema has 15 domain tables, 15 primary keys and 29 foreign keys (generated from Django models
+including the post-release migration). Update it together with the models. Service columns of Django's user table
 (`first_name`, `last_name`, `is_staff`, `is_superuser`, `last_login`) and Django's own tables
 are left out. In the code, Class is the model `Classroom` and ClassMembership is `Membership`.
 
@@ -37,6 +37,20 @@ erDiagram
     Task ||--o{ OnboardingTask : "task"
     Attempt |o--o| OnboardingTask : "attempt"
 
+    User ||--o{ Notification : "recipient"
+    ClassMembership |o--o{ Notification : "membership"
+    Assignment |o--o{ Notification : "assignment"
+    TeacherRequest |o--o{ Notification : "teacher_request"
+
+    Notification {
+        bigint id PK
+        bigint recipient_id FK
+        bigint membership_id FK
+        bigint assignment_id FK
+        bigint teacher_request_id FK
+        boolean read
+        timestamptz created_at
+    }
     User {
         bigint id PK
         varchar password

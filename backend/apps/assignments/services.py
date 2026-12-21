@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.classes import services as classes
 from apps.classes.models import Classroom, Membership
+from apps.core import notifications
 from apps.core.exceptions import Conflict
 from apps.core.uniqueness import check_title_free
 from apps.puzzles.models import Attempt
@@ -57,6 +58,7 @@ def save_assignment(user, classroom, data, assignment=None):
     check_title_free(classroom.assignments, data.get("title"), assignment)
     if assignment is None:
         assignment = Assignment.objects.create(classroom=classroom, created_by=user, **data)
+        notifications.assigned(assignment)
     else:
         for name, value in data.items():
             setattr(assignment, name, value)

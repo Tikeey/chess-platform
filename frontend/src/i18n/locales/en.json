@@ -1,4 +1,19 @@
 {
+  "inbox": {
+    "title": "Notifications",
+    "unread": "Unread notifications: {{count}}",
+    "all": "Mark all as read",
+    "empty": "No notifications yet",
+    "new": "Unread",
+    "error": "Could not update notifications.",
+    "assignment": "New assignment in {{title}}: {{task}}",
+    "join_pending": "{{name}} wants to join {{title}}.",
+    "join_approved": "You have been accepted into {{title}}.",
+    "join_rejected": "Your request to join {{title}} was declined.",
+    "teacher_pending": "{{name}} applied to become a teacher.",
+    "teacher_approved": "Your teacher application was approved.",
+    "teacher_rejected": "Your teacher application was declined."
+  },
   "app": {
     "name": "64 Squares",
     "tagline": "Learn chess at your own pace. Take courses, solve puzzles and track your rating."

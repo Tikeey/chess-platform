@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts.models import User
+from apps.core import notifications
 from apps.core.exceptions import Conflict
 from apps.core.uniqueness import check_title_free
 from apps.puzzles.models import Attempt
@@ -155,7 +156,9 @@ def request_join(user, classroom):
     )
     if membership is None:
         _check_premium(user)
-        return Membership.objects.create(classroom=classroom, user=user)
+        membership = Membership.objects.create(classroom=classroom, user=user)
+        notifications.membership_changed(membership)
+        return membership
     if membership.status == Membership.Status.APPROVED:
         raise Conflict(code="already_member")
     if membership.status == Membership.Status.PENDING:
@@ -166,6 +169,7 @@ def request_join(user, classroom):
     membership.status = Membership.Status.PENDING
     membership.decided_at = None
     membership.save()
+    notifications.membership_changed(membership)
     return membership
 
 
@@ -211,6 +215,7 @@ def decide(user, membership_id, approve):
     membership.status = Membership.Status.APPROVED if approve else Membership.Status.REJECTED
     membership.decided_at = timezone.now()
     membership.save()
+    notifications.membership_changed(membership)
     return membership
 
 

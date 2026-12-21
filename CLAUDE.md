@@ -56,6 +56,8 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status
 
+**After v1.0.0.** In-app notifications are enabled for new private class requests, teacher applications, their decisions and new assignments. The authenticated header checks every 30 seconds while visible. No Telegram integration. The exam tag retains the original schema.
+
 **v1.0.0 exam release.** Design 01–07 is integrated, including the dashboard, auth dialogs, multi-goal placement, classes, lessons, assignments, board, profile, rankings, Premium, admin and multilingual search. See [exam guide](docs/exam.md) for the demonstration and checks. Use a fresh assignment with a future deadline. Keep rehearsal data separate. No public launch.
 
 The implemented scope in sections 6–8 supersedes draft features and historical log entries. Guest access covers the landing page and auth. No guest practice, QR codes, file uploads for lessons, announcements, real payments, XP or streaks. Keep OQ-4, OQ-7 and OQ-8 frozen. Use the local demo volume without resetting it.
@@ -111,7 +113,6 @@ Rules:
 - Underdog system (see section 6.5)
 - Streak (flame) and GitHub-style activity calendar
 - Guest mode with guide and sample puzzles
-- Notifications
 
 ### Out of scope (for now)
 
@@ -318,7 +319,7 @@ Requirements from the exam: **CRUD operations, role-based access, functional and
 
 ## 10. Data model
 
-The exam needs **5+ entities with PK and FK**. These 14 domain tables exist in the database; the domain ER diagram is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
+The exam needs **5+ entities with PK and FK**. These 15 domain tables exist in the database; the domain ER diagram is in `docs/er-diagram.md` (Mermaid). Update both together with the models.
 
 | Entity | Key fields | Relations (FK) |
 |---|---|---|
@@ -335,9 +336,10 @@ The exam needs **5+ entities with PK and FK**. These 14 domain tables exist in t
 | Assignment | id (PK), title, description, due_at, created_at | class_id → Class, created_by → User |
 | AssignmentTask | id (PK), position | assignment_id → Assignment, task_id → Task |
 | Attempt | id (PK), status (in_progress/solved/failed), ply, is_rated, rating_delta, created_at, finished_at | user_id → User, task_id → Task, class_id → Class (nullable, the class tag) |
+| Notification | id (PK), read, created_at | recipient → User, optional membership, assignment and teacher_request |
 | RatingEvent | id (PK), delta, rating_after, reason, created_at | user_id → User, class_id → Class (nullable), attempt_id → Attempt (nullable) |
 
-**Planned, not in the database (do not draw them in the ER diagram):** CharacterProfile (XP, piece level, streak; Phase 2), ActivityDay (calendar; Phase 2), Notification (Phase 2), Material (class files and links; not built).
+**Planned, not in the database (do not draw them in the ER diagram):** CharacterProfile (XP, piece level, streak; Phase 2), ActivityDay (calendar; Phase 2), Material (class files and links; not built).
 
 ---
 
@@ -423,6 +425,8 @@ Python is not installed on the host machine; run all backend commands inside the
 ### API reference
 | Endpoint | Who | Purpose |
 |---|---|---|
+| `GET /api/notifications/` | logged in | own inbox, unread count and up to 30 items, unread first |
+| `POST /api/notifications/<id>/read/`, `POST /api/notifications/read/` | logged in | mark one or all own items read |
 | `POST /api/auth/register/` | anyone | create a student and log in |
 | `POST /api/auth/login/` | anyone | log in by username or email |
 | `POST /api/auth/logout/` | anyone | end the session |

@@ -1,6 +1,8 @@
-# 64 Squares · v1.0.0
+# 64 Squares
 
-Local exam release for *Basics of Information Systems*. Students learn from courses, solve chess puzzles and track their rating. Teachers manage private classes and assignments. Administrators manage accounts and content. The interface supports English, Kazakh and Russian.
+The current version adds web notifications after v1.0.0. Run the normal Compose startup to apply the additive migration. Only new events generate alerts. Open the bell to read assignments, admission requests and teacher applications or their outcomes. The first 30 items appear with unread items first. The exam guide describes the current version. The original exam release remains available under v1.0.0.
+
+Local exam project for *Basics of Information Systems*. Students learn from courses, solve chess puzzles and track their rating. Teachers manage private classes and assignments. Administrators manage accounts and content. The interface supports English, Kazakh and Russian.
 
 ## Start from the repository root
 

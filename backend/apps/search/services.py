@@ -4,12 +4,19 @@ Each entity type is a provider: a function (user, query) -> queryset of matches 
 user may see. To add a type, write a provider and register it in PROVIDERS; the view
 serializes each type with its own function.
 """
+import re
+
 from django.conf import settings
 from django.db.models import Case, IntegerField, Q, Value, When
 
 from apps.accounts.models import User
 from apps.classes.models import Classroom
 from apps.puzzles.models import Task
+
+from .labels import LABELS
+
+THEME_KEYS = {label.casefold(): key for key, labels in LABELS.items() for label in labels}
+PUZZLE_ID = re.compile(r"(?:(?:(?:Puzzle|Задача|Есеп) )?#\s*)?([a-zA-Z0-9]{5})", re.IGNORECASE)
 
 
 def _prefix_first(queryset, field, query):
@@ -33,15 +40,19 @@ def search_classes(user, query):
 
 def search_puzzles(user, query):
     # "Puzzle #abc12" is what a student sees before solving, so accept it as an id too.
-    puzzle_id = query.rsplit("#", 1)[-1]
-    matches = Task.objects.filter(
-        Q(title__icontains=query) | Q(themes__icontains=query) | Q(source_id__iexact=puzzle_id)
-    )
+    match = PUZZLE_ID.fullmatch(query)
+    criteria = Q(title__icontains=query) | Q(themes__icontains=query)
+    if match:
+        criteria |= Q(source=Task.Source.LICHESS, source_id__iexact=match[1])
+    theme = THEME_KEYS.get(query.casefold())
+    if theme and theme.casefold() != query.casefold():
+        criteria |= Q(themes__icontains=theme)
+    matches = Task.objects.filter(criteria)
     return _prefix_first(matches, "title", query)
 
 
 def search_teachers(user, query):
-    matches = User.objects.filter(role=User.Role.TEACHER, username__icontains=query)
+    matches = User.objects.filter(role=User.Role.TEACHER, is_active=True, username__icontains=query)
     return _prefix_first(matches, "username", query)
 
 

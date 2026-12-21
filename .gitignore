@@ -27,3 +27,5 @@ backups/*
 *_AUDIT.md
 UI_FIXES_*.md
 ui-audit*/
+
+/reports/

@@ -114,17 +114,25 @@ module.exports = async ({ fresh, base, t, lang, tag, step, language, fill, passw
   // Quick changes of language: the last one wins, what was typed stays.
   await fill(p, { login: "keep-me", password: "also-keep" });
   const pick = (code) => dialog.locator(".lang-switch button[title]").filter({ hasText: code.toUpperCase() }).click();
+  // Halfway through the change the typed text and the boxes are as before.
+  await pick(lang === "ru" ? "en" : "ru");
+  await p.locator("#root.lang-enter").waitFor();
+  assert.deepEqual(
+    await p.locator("#login").evaluate((el) => [el.getAnimations().length, getComputedStyle(el).webkitTextFillColor === getComputedStyle(el).color]),
+    [0, true],
+    "typed text stays visible",
+  );
   for (const code of ["ru", "kk", "en"]) await pick(code);
   await p.locator("html[lang=en]").waitFor();
   await p.waitForTimeout(300);
   assert.equal(await p.locator("html").getAttribute("lang"), "en");
-  assert.equal(await p.locator("#root.lang-fading").count(), 0);
+  assert.equal(await p.locator("#root.lang-enter").count(), 0);
   assert.equal(await p.locator("#login").inputValue(), "keep-me");
   assert.equal(await p.locator("#password").inputValue(), "also-keep");
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.evaluate(() => {
     window.faded = false;
-    new MutationObserver(() => (window.faded ||= document.getElementById("root").classList.contains("lang-fading")))
+    new MutationObserver(() => (window.faded ||= document.getElementById("root").classList.contains("lang-enter")))
       .observe(document.getElementById("root"), { attributes: true });
   });
   await pick(lang === "en" ? "ru" : lang);

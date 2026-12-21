@@ -66,7 +66,8 @@
     "continueTitle": "Finish your placement test",
     "continueText": "Your three puzzles are saved. Practice opens after the test.",
     "openTest": "Open the placement test",
-    "guestEyebrow": "Chess learning platform"
+    "guestEyebrow": "Chess learning platform",
+    "guestQuestion": "White to move. Can you find mate in one?"
   },
   "auth": {
     "login": "Log in",

@@ -1810,11 +1810,10 @@ input::placeholder {
   max-width: 560px;
 }
 
-/* Guest home page only: the invitation next to a diagram; on narrow screens the actions
-   come first. */
+/* Guest home page only: a first screen with a puzzle, what the site offers further down. */
 .guest-home {
   display: grid;
-  gap: 20px;
+  gap: 40px;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1829,13 +1828,19 @@ input::placeholder {
 }
 
 .guest-hero {
-  display: grid;
-  gap: 24px;
-  padding: clamp(20px, 4vw, 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: calc(100svh - 100px);
+  padding: 20px clamp(12px, 3vw, 44px);
+  overflow: hidden;
+  text-align: center;
 }
 
 .guest-eyebrow {
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--gold);
   font-size: 12px;
   font-weight: 700;
@@ -1843,21 +1848,81 @@ input::placeholder {
   text-transform: uppercase;
 }
 
-.guest-intro h1 {
+.guest-hero h1 {
   margin: 0;
-  font-size: clamp(28px, 5vw, 48px);
+  font-size: clamp(26px, 4vw, 42px);
   overflow-wrap: normal;
 }
 
-.guest-intro .lead {
-  max-width: 30em;
-  margin: 14px 0 0;
+.guest-question {
+  margin: 0;
   color: #e2efe6;
+  font-size: clamp(16px, 2.2vw, 20px);
 }
 
-.guest-intro .actions {
+/* The pieces have their own columns, so they can never cover the board or the buttons. */
+.guest-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  align-self: stretch;
+}
+
+.guest-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.guest-piece {
+  width: min(84px, 80%);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.35));
+  animation: piece-float 6s ease-in-out infinite alternate;
+}
+
+.guest-piece:nth-child(2) {
+  animation-duration: 7.5s;
+  animation-delay: -3s;
+}
+
+.guest-piece:nth-child(3) {
+  animation-duration: 5.5s;
+  animation-delay: -1.5s;
+}
+
+.guest-side + .guest-diagram + .guest-side .guest-piece {
+  animation-direction: alternate-reverse;
+}
+
+@keyframes piece-float {
+  from {
+    transform: translateY(-8px) rotate(-4deg);
+  }
+
+  to {
+    transform: translateY(8px) rotate(4deg);
+  }
+}
+
+.guest-diagram {
+  /* As large as the first screen allows, leaving room for the text and the buttons. */
+  width: clamp(208px, calc(100svh - 390px), 440px);
+  max-width: calc(100vw - 108px);
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(255, 224, 161, 0.22);
+}
+
+.guest-diagram .board {
+  max-width: 100%;
+}
+
+.guest-hero .actions {
+  justify-content: center;
   gap: 12px;
-  margin: 22px 0 0;
+  margin: 0;
 }
 
 .guest-hero .button {
@@ -1884,16 +1949,35 @@ input::placeholder {
   outline-offset: 3px;
 }
 
-.guest-diagram {
-  justify-self: center;
-  width: min(100%, 320px);
-  padding: 8px;
-  border-radius: 14px;
-  background: rgba(255, 224, 161, 0.22);
+@media (max-width: 599px) {
+  .guest-diagram {
+    max-width: calc(100vw - 132px);
+  }
+
+  .guest-piece {
+    width: min(34px, 90%);
+  }
+
+  .guest-piece:nth-child(n + 2) {
+    display: none;
+  }
 }
 
-.guest-diagram .board {
-  max-width: 100%;
+@media (prefers-reduced-motion: reduce) {
+  .guest-piece {
+    animation: none;
+  }
+}
+
+.guest-about {
+  display: grid;
+  gap: 16px;
+}
+
+.guest-about .lead {
+  max-width: 34em;
+  margin: 0 auto;
+  text-align: center;
 }
 
 .guest-features {
@@ -1933,18 +2017,6 @@ input::placeholder {
   color: var(--accent);
 }
 
-@media (min-width: 900px) {
-  .guest-hero {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    align-items: center;
-    column-gap: 48px;
-  }
-
-  .guest-diagram {
-    width: 100%;
-  }
-}
-
 /* Log in and sign up: a modal dialog over the blurred guest home page. */
 
 .auth {
@@ -1957,17 +2029,11 @@ input::placeholder {
   border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--ink);
-  transition: opacity 90ms ease;
 }
 
 .auth::backdrop {
   background: rgb(10 30 24 / 0.45);
   backdrop-filter: blur(6px);
-}
-
-/* A modal dialog is drawn outside the page, so it does not fade with #root by itself. */
-#root.lang-fading .auth {
-  opacity: 0;
 }
 
 .auth-bar {
@@ -3214,19 +3280,26 @@ p.class-facts {
   }
 }
 
-/* A short fade out and in around a change of language (i18n/index.js). Opacity only, so
-   nothing moves: scroll, focus, form values and the board stay where they are. */
-#root {
-  transition: opacity 90ms ease;
-}
-
-#root.lang-fading {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth,
-  #root {
-    transition: none;
+/* After a change of language only the letters move: each element draws its text as a shadow
+   that rises into place, so backgrounds, cards, fields and the board stay where they are. */
+@keyframes text-rise {
+  from {
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 7px 0 transparent;
   }
+
+  to {
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 0 currentcolor;
+  }
+}
+
+.lang-enter *:not(input, textarea, select, option, .brand-mark, .board, .board *, .guest-piece, .guest-piece *) {
+  animation: text-rise 300ms ease-out;
+}
+
+/* The fill and the shadow are inherited: what must stay as it is takes them back. */
+.lang-enter :is(input, textarea, select, .brand-mark, .board) {
+  -webkit-text-fill-color: currentcolor;
+  text-shadow: none;
 }

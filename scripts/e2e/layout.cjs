@@ -74,15 +74,26 @@ module.exports = async ({ password, fill, page, login, register, fresh, language
       for (let i = 0; i < 2; i++) {
         const link = await actions.nth(i).boundingBox();
         assert.ok(link.y + link.height <= h, `${lang}: a guest action needs scrolling at ${width}`);
-        if (width < 900) assert.ok(link.y + link.height <= board.y, `${lang}: the diagram is before the actions`);
-        else assert.ok(link.x + link.width <= board.x, `${lang}: the actions are not beside the diagram`);
+        assert.ok(link.y >= board.y + board.height, `${lang}: an action covers the diagram at ${width}`);
       }
       const a1 = await guest.locator('.guest-diagram [data-square="a1"]').boundingBox();
       const h8 = await guest.locator('.guest-diagram [data-square="h8"]').boundingBox();
       assert.ok(a1.y > h8.y && a1.x < h8.x, "White is at the bottom");
+      assert.ok((await guest.locator(".guest-about").boundingBox()).y >= h, `${lang}: the description is on the first screen at ${width}`);
+      for (const piece of await guest.locator(".guest-piece:visible").all()) {
+        const box = await piece.boundingBox();
+        // 6px of play for the rotation of a floating piece.
+        assert.ok(box.x + box.width <= board.x + 6 || box.x >= board.x + board.width - 6, `${lang}: a piece covers the diagram at ${width}`);
+      }
+      assert.equal(await guest.locator(".guest-piece:visible").count(), width < 600 ? 2 : 6);
       await noOverflow(guest, `guest home at ${width} ${scheme}`);
     }
   }
+  const float = () => guest.locator(".guest-piece").first().evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(await float(), "piece-float");
+  await guest.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await float(), "none", "pieces stand still with reduced motion");
+  await guest.emulateMedia({ reducedMotion: "no-preference" });
   // The diagram takes no focus, no pointer and says nothing to a screen reader.
   assert.equal(await diagram.getAttribute("aria-hidden"), "true");
   assert.equal(await diagram.evaluate((el) => el.inert), true);

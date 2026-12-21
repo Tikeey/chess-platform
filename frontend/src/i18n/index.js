@@ -13,8 +13,8 @@ export const LANGUAGES = [
 
 const STORAGE_KEY = "language";
 const DEFAULT_LANGUAGE = "ru";
-const FADE_MS = 90; // each half of the transition; the same time as in styles.css
-let latestTurn = 0;
+const TEXT_RISE_MS = 300; // the same time as in styles.css
+let textRise;
 
 function storedLanguage() {
   try {
@@ -27,23 +27,22 @@ function storedLanguage() {
 
 // Until auth exists, the choice lives in localStorage.
 // Once the user is logged in, it will also be saved to the profile (section 6.8).
-export async function changeLanguage(code) {
+export function changeLanguage(code) {
   try {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
     // Storage can be unavailable (private mode); the switch still works for this tab.
   }
-  const turn = ++latestTurn;
   const root = globalThis.document?.getElementById?.("root"); // absent in the Node tests
-  const fade =
-    root && code !== i18n.resolvedLanguage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (fade) {
-    root.classList.add("lang-fading");
-    await new Promise((resolve) => setTimeout(resolve, FADE_MS));
-    if (turn !== latestTurn) return; // a later choice finishes the transition
+  if (root && code !== i18n.resolvedLanguage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The new text rises into place (styles.css). A quick second choice starts it again.
+    clearTimeout(textRise);
+    root.classList.remove("lang-enter");
+    void root.offsetWidth;
+    root.classList.add("lang-enter");
+    textRise = setTimeout(() => root.classList.remove("lang-enter"), TEXT_RISE_MS);
   }
-  await i18n.changeLanguage(code);
-  root?.classList.remove("lang-fading");
+  return i18n.changeLanguage(code);
 }
 
 i18n.on("languageChanged", (lng) => {

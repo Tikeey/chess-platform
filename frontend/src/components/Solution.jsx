@@ -38,6 +38,7 @@ export default function Solution({ startFen, steps, onShow }) {
             key={position}
             type="button"
             className={`chip${index === position + 1 ? " active" : ""}`}
+            aria-current={index === position + 1 ? "step" : undefined}
             onClick={() => go(position + 1)}
           >
             {step.san}

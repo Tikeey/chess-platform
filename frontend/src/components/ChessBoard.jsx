@@ -116,6 +116,7 @@ export default function ChessBoard({ fen, orientation = "white", onMove, lastMov
                 key={piece}
                 type="button"
                 className="button small"
+                data-piece={piece}
                 onClick={() => {
                   closePromotion();
                   onMove(`${promotion.from}${promotion.to}${piece}`);

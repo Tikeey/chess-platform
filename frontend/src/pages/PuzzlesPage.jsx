@@ -9,6 +9,7 @@ import FormErrors from "../components/FormErrors.jsx";
 import LoadError from "../components/LoadError.jsx";
 import useLoad from "../hooks/useLoad.js";
 import useNextPuzzle from "../hooks/useNextPuzzle.js";
+import "../puzzles.css";
 
 const STATUSES = ["all", "new", "started", "solved", "failed"];
 // Same thresholds as the user levels (CLAUDE.md 6.1).
@@ -41,26 +42,32 @@ export default function PuzzlesPage() {
   const canCreate = user.role === "teacher" || user.role === "admin";
 
   return (
-    <section>
+    <section className="puzzle-catalog">
       <div className="page-head">
         <h1>{t("puzzles.title")}</h1>
-        <div className="actions">
-          <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
-            {t("puzzles.next")}
-          </button>
-          {canCreate && (
-            <>
-              <Link className="button ghost" to="/puzzles/mine">
-                {t("puzzles.mine")}
-              </Link>
-              <Link className="button ghost" to="/puzzles/new">
-                {t("puzzles.create")}
-              </Link>
-            </>
-          )}
-        </div>
+        {canCreate && (
+          <div className="actions">
+            <Link className="button ghost" to="/puzzles/mine">
+              {t("puzzles.mine")}
+            </Link>
+            <Link className="button ghost" to="/puzzles/new">
+              {t("puzzles.create")}
+            </Link>
+          </div>
+        )}
       </div>
-      <p className="lead">{t("puzzles.intro", { rating: user.rating })}</p>
+      <div className="puzzle-hero">
+        <span className="puzzle-emblem" aria-hidden="true">
+          {"\u265E\uFE0E"}
+        </span>
+        <div>
+          <h2>{t("puzzles.recommended")}</h2>
+          <p>{t("puzzles.intro", { rating: user.rating })}</p>
+        </div>
+        <button type="button" className="button" onClick={next.goNext} disabled={next.busy}>
+          {t("puzzles.next")}
+        </button>
+      </div>
       {next.message && <p className="muted">{t(next.message)}</p>}
 
       <div className="filters">
@@ -93,11 +100,11 @@ export default function PuzzlesPage() {
       <FormErrors messages={next.errors} />
       <LoadError error={error} onRetry={reload} />
       {!data && !error && <p className="muted">{t("common.loading")}</p>}
-      {data?.results.length === 0 && <p className="muted">{t("puzzles.empty")}</p>}
+      {data?.results.length === 0 && <p className="empty-state">{t("puzzles.empty")}</p>}
       {data?.results.length > 0 && (
         <>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table stack">
               <thead>
                 <tr>
                   <th>{t("puzzles.puzzle")}</th>
@@ -111,8 +118,8 @@ export default function PuzzlesPage() {
                     <td>
                       <Link to={`/puzzles/${task.id}`}>{puzzleTitle(task, t)}</Link>
                     </td>
-                    <td>{task.difficulty}</td>
-                    <td>
+                    <td data-label={t("puzzles.ratingLabel")}>{task.difficulty}</td>
+                    <td data-label={t("puzzles.result")}>
                       {task.my_result ? (
                         <span className={`badge result-${task.my_result}`}>
                           {t(`puzzles.result_${task.my_result}`)}

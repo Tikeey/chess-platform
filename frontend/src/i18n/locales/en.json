@@ -95,7 +95,8 @@
     "memberSince": "Member since",
     "rating": "Rating",
     "level": "Level",
-    "calibrating": "You’ll see your level after completing 10 rated puzzles."
+    "calibrating": "You’ll see your level after completing 10 rated puzzles.",
+    "account": "Account"
   },
   "teacherRequest": {
     "title": "Become a teacher",
@@ -345,7 +346,11 @@
     "showSolution": "Show solution",
     "solutionLater": "You can view the solution once you solve the puzzle or the assignment deadline passes.",
     "stepBack": "Back",
-    "stepForward": "Forward"
+    "stepForward": "Forward",
+    "waiting": "Waiting for the reply…",
+    "interrupted": "Connection interrupted. Restore the position to continue.",
+    "recommended": "Next puzzle for your rating",
+    "checking": "Checking your move…"
   },
   "puzzleForm": {
     "title": "Create puzzle",
@@ -617,7 +622,11 @@
     "average": "Average rating",
     "noActive": "no active members",
     "mine": "my class",
-    "noLevel": "level not determined"
+    "noLevel": "level not determined",
+    "compareHeading": "Comparing classes",
+    "standingsHeading": "Standings in this class",
+    "you": "you",
+    "unranked": "no place"
   },
   "onboarding": {
     "ratedWarning": "Your first move starts a rated attempt. After that, you can no longer take the placement test, even if you leave this puzzle unfinished.",

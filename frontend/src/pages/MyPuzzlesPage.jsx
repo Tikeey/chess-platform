@@ -5,6 +5,7 @@ import { Pager, useAdminList } from "../components/AdminParts.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import LoadError from "../components/LoadError.jsx";
 import StaleGuard from "../components/StaleGuard.jsx";
+import "../puzzles.css";
 
 // The puzzles a teacher has created: solutions, usage, edit and delete (CLAUDE.md 6.3).
 export default function MyPuzzlesPage() {
@@ -12,7 +13,7 @@ export default function MyPuzzlesPage() {
   const { data, stale, loadError, saved, errors, reload, remove, busy, setFilter, page } = useAdminList("/puzzles/mine/");
 
   return (
-    <section>
+    <section className="puzzle-author">
       <p className="muted">
         <Link to="/puzzles">← {t("puzzles.backToList")}</Link>
       </p>
@@ -26,7 +27,7 @@ export default function MyPuzzlesPage() {
       <FormErrors messages={errors} />
       <LoadError error={loadError} onRetry={reload} saved={saved} />
       {!data && !loadError && <p className="muted">{t("common.loading")}</p>}
-      {data?.count === 0 && !stale && !loadError && <p className="muted">{t("puzzles.mineEmpty")}</p>}
+      {data?.count === 0 && !stale && !loadError && <p className="empty-state">{t("puzzles.mineEmpty")}</p>}
       {data?.count > 0 && (
         <StaleGuard stale={stale}>
           <div className="table-wrap">

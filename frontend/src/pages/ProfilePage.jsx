@@ -2,21 +2,24 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { api } from "../api/client.js";
+import { api, timedApi } from "../api/client.js";
 import { describeError } from "../api/errors.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import FormErrors from "../components/FormErrors.jsx";
 import FormField from "../components/FormField.jsx";
+import Icon from "../components/Icon.jsx";
 import LoadError from "../components/LoadError.jsx";
-import useLoad from "../hooks/useLoad.js";
 import PasswordCard from "../components/PasswordCard.jsx";
+import useLoad from "../hooks/useLoad.js";
 import { LANGUAGES } from "../i18n";
 import { formatDate } from "../utils/format.js";
+import "../account.css";
 
 function TeacherRequestCard() {
   const { t, i18n } = useTranslation();
   const [message, setMessage] = useState("");
-  const [errors, setErrors] = useState({ form: [], fields: {} });
+  // The failure itself, so that its messages follow the language.
+  const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const mine = useLoad(() => api("/teacher-requests/mine/"), "mine");
@@ -25,7 +28,7 @@ function TeacherRequestCard() {
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
-    setErrors({ form: [], fields: {} });
+    setError(null);
     try {
       const data = await api("/teacher-requests/mine/", {
         method: "POST",
@@ -33,24 +36,28 @@ function TeacherRequestCard() {
       });
       mine.setData(data);
       setMessage("");
-    } catch (error) {
-      setErrors(describeError(error, t));
+    } catch (err) {
+      setError(err);
     } finally {
       setSubmitting(false);
     }
   }
 
   if (!mine.data) {
-    if (!mine.error) return <p className="muted">{t("common.loading")}</p>;
     return (
       <div className="card">
         <h2>{t("teacherRequest.title")}</h2>
-        <LoadError error={mine.error} onRetry={mine.reload} />
+        {mine.error ? (
+          <LoadError error={mine.error} onRetry={mine.reload} />
+        ) : (
+          <p className="muted">{t("common.loading")}</p>
+        )}
       </div>
     );
   }
 
   const canApply = !request || request.status === "rejected";
+  const errors = error ? describeError(error, t) : { form: [], fields: {} };
 
   return (
     <div className="card">
@@ -91,37 +98,101 @@ function TeacherRequestCard() {
   );
 }
 
+// What comes next for this account. Only the server knows whether the placement test is
+// running or may still be taken, so those states are read, never guessed from the rating.
+function NextStep({ user }) {
+  const { t } = useTranslation();
+  const { updateUser } = useAuth();
+  const unfinished = ["pending", "skipped"].includes(user.onboarding);
+  const onboarding = useLoad(
+    async (isCurrent) => {
+      const data = await timedApi("/onboarding/");
+      // Another tab may have moved the account on; the header card follows.
+      if (isCurrent() && data.status !== user.onboarding) {
+        // Only what placement decides: the rest of this answer may be older than the
+        // account here (a language saved while the read was on its way).
+        const { id, onboarding, rating, level } = data.user;
+        updateUser((current) => (current?.id === id ? { ...current, onboarding, rating, level } : current));
+      }
+      return data;
+    },
+    unfinished ? `${user.id}:${user.onboarding}` : null,
+  );
+  const state = onboarding.data;
+
+  if (unfinished && !state) {
+    if (!onboarding.error) return <p className="muted profile-next-wait">{t("common.loading")}</p>;
+    return <LoadError error={onboarding.error} onRetry={onboarding.reload} />;
+  }
+
+  const running = unfinished && state.test?.status === "in_progress";
+  const offered = unfinished && !running && state.can_start;
+  let title = "home.yourTurn";
+  let text = "home.turnText";
+  let link = "home.solvePuzzles";
+  let to = "/puzzles";
+  if (running) [title, text, link, to] = ["home.continueTitle", "home.continueText", "home.continueTest", "/onboarding"];
+  else if (offered)
+    [title, text, link, to] = ["onboarding.bannerTitle", "onboarding.bannerText", "onboarding.takeTest", "/onboarding"];
+  else if (user.onboarding === "calibrating") text = "profile.calibrating";
+
+  return (
+    <div className={`next-step profile-next${running || offered ? " is-waiting" : ""}`}>
+      <p>
+        <strong>{t(title)}</strong>
+        <span>{t(text)}</span>
+        {running && (
+          <span className="muted small">
+            {t("onboarding.progress", {
+              done: state.test.tasks.filter((task) => ["solved", "failed"].includes(task.result)).length,
+            })}
+          </span>
+        )}
+      </p>
+      <Link className="button" to={to}>
+        {t(link)}
+        <Icon name="arrow" />
+      </Link>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const languageLabel = LANGUAGES.find((l) => l.code === user.language)?.label ?? user.language;
 
   return (
-    <section>
+    <section className="profile-page">
       <h1>{t("profile.title")}</h1>
-      <div className="card">
-        <dl className="details">
-          <dt>{t("auth.username")}</dt>
-          <dd>{user.username}</dd>
-          <dt>{t("auth.email")}</dt>
+
+      <div className="profile-hero">
+        <span className="profile-initial" aria-hidden="true">
+          {Array.from(user.username)[0]?.toUpperCase()}
+        </span>
+        <dl className="profile-identity">
+          <dt className="visually-hidden">{t("auth.username")}</dt>
+          <dd className="profile-name">{user.username}</dd>
+          <dt className="visually-hidden">{t("auth.email")}</dt>
           <dd>{user.email}</dd>
-          <dt>{t("profile.role")}</dt>
+          <dt className="visually-hidden">{t("profile.role")}</dt>
           <dd>
-            <span className={`badge role-${user.role}`}>{t(`roles.${user.role}`)}</span>
+            <span className="badge profile-role">{t(`roles.${user.role}`)}</span>
           </dd>
+        </dl>
+        <dl className="profile-standing">
           <dt>{t("profile.rating")}</dt>
-          <dd>{user.rating}</dd>
+          <dd className="profile-rating">{user.rating}</dd>
           <dt>{t("profile.level")}</dt>
-          <dd>
-            {t(`levels.${user.level ?? "unknown"}`)}
-            {user.onboarding === "calibrating" && <p className="hint">{t("profile.calibrating")}</p>}
-            {["pending", "skipped"].includes(user.onboarding) && (
-              <>
-                {" · "}
-                <Link to="/onboarding">{t("onboarding.takeTest")}</Link>
-              </>
-            )}
-          </dd>
+          <dd className="profile-level">{t(`levels.${user.level ?? "unknown"}`)}</dd>
+        </dl>
+      </div>
+
+      <NextStep user={user} />
+
+      <div className="card profile-account">
+        <h2>{t("profile.account")}</h2>
+        <dl className="details">
           {/* Teachers and admins join any class without Premium (6.9). */}
           {(user.role === "student" || user.access_tier === "premium") && (
             <>
@@ -142,14 +213,16 @@ export default function ProfilePage() {
         </dl>
       </div>
 
-      {user.role === "student" && <TeacherRequestCard />}
-      {user.role === "teacher" && (
-        <div className="card">
-          <h2>{t("teacherRequest.title")}</h2>
-          <p>{t("teacherRequest.alreadyTeacher")}</p>
-        </div>
-      )}
-      <PasswordCard />
+      <div className="profile-forms">
+        {user.role === "student" && <TeacherRequestCard />}
+        {user.role === "teacher" && (
+          <div className="card">
+            <h2>{t("teacherRequest.title")}</h2>
+            <p>{t("teacherRequest.alreadyTeacher")}</p>
+          </div>
+        )}
+        <PasswordCard />
+      </div>
     </section>
   );
 }

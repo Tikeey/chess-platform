@@ -29,6 +29,11 @@ module.exports = async ({ register, btn, step, move, goto, see, mobile, t }) => 
     await r.fulfill({ response }).catch(() => {});
   });
   await move(p, "h8h7");
+  // Not yet judged: nothing of the previous move, and no promise of a reply.
+  await p.getByText(t("puzzles.checking"), { exact: true }).waitFor();
+  assert.equal(await p.locator(".puzzle-status.correct").count(), 0);
+  assert.equal(await p.getByText(t("puzzles.correct"), { exact: true }).count(), 0);
+  assert.equal(await p.getByText(t("puzzles.waiting"), { exact: true }).count(), 0);
   await p.locator(".puzzle-status.solved").waitFor({ timeout: 15500 });
   assert.equal(sent, 1);
   await p.getByText(t("puzzles.synced"), { exact: true }).waitFor();
@@ -47,6 +52,7 @@ module.exports = async ({ register, btn, step, move, goto, see, mobile, t }) => 
   await p.context().setOffline(true);
   await move(p, "a8a2");
   await btn(p, "puzzles.syncBoard").waitFor();
+  await p.getByText(t("puzzles.interrupted"), { exact: true }).waitFor();
   await p.context().setOffline(false);
   await btn(p, "puzzles.syncBoard").click();
   await p.getByText(t("puzzles.synced"), { exact: true }).waitFor();
@@ -66,4 +72,5 @@ module.exports = async ({ register, btn, step, move, goto, see, mobile, t }) => 
   await p.locator(".lang-switch button:not(.active)").first().click();
   await see(p, ".lang-switch [role=alert]");
   step("profile GET and language PATCH failures");
+  await require("./feedback.cjs")({ register, btn, step, move, goto, see, t });
 };

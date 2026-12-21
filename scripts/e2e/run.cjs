@@ -73,9 +73,12 @@ async function suite(browser, lang, scene) {
     return p;
   }
   async function language(p) {
-    const scope = (await p.locator("dialog[open]").count()) ? "dialog[open] " : "";
-    await p.locator(scope + ".lang-switch button[title]").filter({ hasText: lang.toUpperCase() }).click();
-    await see(p, "html[lang=" + lang + "] " + scope + '.lang-switch[aria-busy="false"] button.active');
+    // The switcher of an open dialog, else the header one. Looked up at every retry, because a
+    // log in dialog can appear a moment after the page.
+    const at = (rest) => `dialog[open] .lang-switch${rest}, body:not(:has(dialog[open])) .lang-switch${rest}`;
+    await p.locator(at(" button[title]")).filter({ hasText: lang.toUpperCase() }).click();
+    await see(p, at('[aria-busy="false"] button.active'));
+    await see(p, "html[lang=" + lang + "]");
     assert.equal(await p.title(), t("app.name"));
   }
   async function login(role, pass = "demo-" + role + "-2026") {

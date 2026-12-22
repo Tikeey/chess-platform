@@ -56,7 +56,7 @@ This project is the final exam project for the course **Basics of Information Sy
 
 ### Current status
 
-**After v1.0.0.** In-app notifications are enabled for new private class requests, teacher applications, their decisions and new assignments. The authenticated header checks every 30 seconds while visible. No Telegram integration. The exam tag retains the original schema.
+**v1.1.0.** Local ports bind to loopback. Use scripts/hotspot.ps1 for a private three-device demo. Live views poll every two seconds and resume on reconnect. See README.md for startup and fallback. In-app notifications are enabled for new private class requests, teacher applications, their decisions and new assignments. The authenticated header checks every two seconds while visible. No Telegram integration. The original v1.0.0 tag retains its original schema.
 
 **v1.0.0 exam release.** Design 01–07 is integrated, including the dashboard, auth dialogs, multi-goal placement, classes, lessons, assignments, board, profile, rankings, Premium, admin and multilingual search. See [exam guide](docs/exam.md) for the demonstration and checks. Use a fresh assignment with a future deadline. Keep rehearsal data separate. No public launch.
 
@@ -132,7 +132,7 @@ The exam needs **more than 5 demoable functionalities**. Search, admin panel and
 5. Solving a puzzle on the interactive board with server-side check
 6. Assignments with due dates, per-student results for the teacher
 7. Rating: class leaderboard and class-to-class comparison
-8. *(reserve, only if time allows)* Streak and activity calendar
+8. In-app notifications and automatic updates across devices
 
 ---
 

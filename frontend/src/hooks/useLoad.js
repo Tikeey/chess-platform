@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import usePolling from "./usePolling.js";
+
 // Loads data for `key` and keeps loading, success and error apart (UI-10).
 // - A response for an older key, or after unmount, is ignored.
 // - A failed reload of the same key keeps the data already shown.
-// - Nothing is retried automatically; `reload` is the only repeat, and it only reads.
+// - Background refresh only repeats reads and preserves the last good snapshot on network errors.
 // `load(isCurrent)` returns a promise; a stale request is left to finish and its answer is
 // dropped. `isCurrent()` lets `load` skip its own side effects then. A null key loads nothing.
 //
@@ -18,7 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // succeeds, so a failed refresh is not reported as a failed change. Pass `everywhere` when
 // the patch is right for the data of any key, such as removing a row by id. `setData(fresh)` is for
 // an action that returns the whole object; it reads again only if it had to drop a read.
-export default function useLoad(load, key, { keepPrevious = false } = {}) {
+export default function useLoad(load, key, { keepPrevious = false, poll = true } = {}) {
   const [state, setState] = useState({ key: null, data: null, errorKey: null, error: null, savedKey: null });
   const [revision, setRevision] = useState(0);
   const loadRef = useRef(load);
@@ -27,35 +29,46 @@ export default function useLoad(load, key, { keepPrevious = false } = {}) {
   keyRef.current = key;
   const dropRead = useRef(null); // drops the answer of the read now on its way
 
-  useEffect(() => {
-    if (key === null) return undefined;
+  const read = useCallback((background) => {
+    if (key === null || dropRead.current) return;
     let current = true;
     const drop = () => {
       current = false;
       if (dropRead.current === drop) dropRead.current = null;
     };
     dropRead.current = drop;
-    setState((previous) => ({ ...previous, errorKey: null, error: null }));
+    if (!background) setState((prev) => ({ ...prev, errorKey: null, error: null }));
     loadRef.current(() => current).then(
       (data) => {
         if (!current) return;
         drop();
-        setState({ key, data, errorKey: null, error: null, savedKey: null });
+        setState((prev) => {
+          if (background && prev.key === key && !prev.error && prev.savedKey === null &&
+              JSON.stringify(prev.data) === JSON.stringify(data)) return prev;
+          return { key, data, errorKey: null, error: null, savedKey: null };
+        });
       },
       (error) => {
         if (!current) return;
         drop();
-        setState((previous) => ({
-          ...previous,
-          key,
-          data: previous.key === key ? previous.data : null,
-          errorKey: key,
-          error,
-        }));
+        const unavailable = [401, 403, 404].includes(error.status);
+        setState((prev) => {
+          if (background && !unavailable) return prev;
+          return {
+            ...prev, key, data: prev.key === key && !unavailable ? prev.data : null,
+            errorKey: key, error,
+          };
+        });
       },
     );
-    return drop;
-  }, [key, revision]);
+  }, [key]);
+
+  useEffect(() => {
+    read(false);
+    return () => dropRead.current?.();
+  }, [read, revision]);
+
+  usePolling(() => read(true), poll && key !== null);
 
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 

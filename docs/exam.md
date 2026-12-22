@@ -1,4 +1,4 @@
-# 64 Squares · exam guide · web notifications
+# 64 Squares · exam guide · v1.1.0
 
 **Basics of Information Systems** · English · in-person team presentation and working local application. The 180-minute exam window is separate from the suggested walkthrough below. Verify the allocated speaking time with the examiner.
 
@@ -30,7 +30,11 @@ These are maximum points, not a prediction of the grade.
 6. A teacher assigns up to 20 puzzles to a private class with a deadline. Earlier successes count. Late first successes are marked. The results table joins approved students to puzzle attempts.
 7. The student checks a global rating, class standings and comparisons across classes. Members without an established level have no rank. Class averages include approved members with a known level and a rated puzzle event in the last 14 days.
 
-8. Students open the bell to find new assignments and decisions. Class owners receive join requests. Admins receive teacher applications. Opening an item marks it read and navigates to the relevant screen. The panel updates on open and every 30 seconds while the tab is visible.
+8. Students open the bell to find new assignments and decisions. Class owners receive join requests. Admins receive teacher applications. Opening an item marks it read and navigates to the relevant screen. The panel updates on open and every two seconds while the tab is visible.
+
+## Synchronization in v1.1.0
+
+One database serves all three devices. Open views poll every two seconds. Returning to a hidden tab or restoring connectivity triggers a read. Network and server latency can extend the wait. Polling never replays a move or submits a form. Results include ordered task IDs so that the UI can avoid showing cells under outdated puzzle headings. The hotspot scenario passed in Edge in EN, KK and RU with separate accounts and a phone-sized viewport. This checks application behavior. Rehearse physical connectivity on the actual hotspot separately.
 
 ## Implementation and measurable boundaries
 
@@ -74,11 +78,11 @@ One owner can have many classes. Membership implements a many-to-many relationsh
 | 2–3 | Student opens Tactics for beginners and a lesson. Switch languages and refresh. | Diagram, progress and translated controls |
 | 3–4 | Search for club, teacher, Fork, Вилка and Шанышқы. Select the puzzle tab explicitly. | Two class cards, one seeded teacher, 34 puzzles for each equivalent theme on the original fixture |
 | 4–6 | Teacher shows requests and creates a group A assignment with one unused puzzle, e.g. 006pe, due next week. | Admission controls, ordered puzzle list and deadline |
-| 6–8 | Approved student aigerim opens the new assignment from the bell and solves it. Teacher refreshes results. | Completion, Elo change, class rankings and class comparison |
+| 6–8 | Approved student aigerim opens the new assignment from the bell and solves it. Teacher watches results update automatically. | Completion, Elo change, class rankings and class comparison |
 | 8–10 | Admin creates a disposable student, finds it, edits its language and deletes only that account. Show teacher requests and protected actions. | All four CRUD operations and role separation |
 | 10–12 | Run the SQL script below and compare with the UI. | Table and FK counts, memberships, assignment, attempt and rating ledger |
 
-Use three separate browser profiles. Reserve the rated attempt for the actual presentation. Check for previous attempts before relying on an Elo change. The query for 006pe returns no row until that puzzle is assigned. A missing attempt then produces nulls. Never display raw account, session or solution data.
+Follow the [hotspot instructions](../README.md#three-devices-on-a-phone-hotspot). Use the host PC for the teacher, the second PC for the admin and the phone for the student. Keep the results tab visible. If the hotspot isolates clients, use three separate browser profiles on the host. Reserve the rated attempt for the actual presentation. Check for previous attempts before relying on an Elo change. The query for 006pe returns no row until that puzzle is assigned. A missing attempt then produces nulls. Never display raw account, session or solution data.
 
 ```sh
 docker compose exec -T db psql -X -U chess -d chess -v ON_ERROR_STOP=1 -f /scripts/exam.sql

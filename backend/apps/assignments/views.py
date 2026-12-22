@@ -113,6 +113,7 @@ class AssignmentResultsView(APIView):
         cells = services.results([s.id for s in students], ids, assignment.due_at)
         return Response(
             {
+                "task_ids": ids,
                 "students": [
                     {
                         "user": UserNameSerializer(student).data,

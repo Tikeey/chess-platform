@@ -55,3 +55,17 @@ The sixth suite, `ui`, covers the interface fixes: admin tables at 1366 and 1920
 Selected screens also check for horizontal overflow at 375 pixels. These checks do not evaluate typography, every translation or touch behavior on physical devices.
 
 Run `node scripts/e2e/run.cjs en,ru,kk notifications` separately on an isolated seed. The teacher publishes an assignment and aigerim opens it from the bell. The test checks panel bounds and read state across reloads.
+
+## Hotspot rehearsal with three devices and a separate applicant session
+
+Use a new isolated Compose project. The final browser overlay binds the preview to loopback only. LAN_IP below is a placeholder for Compose interpolation. Run once per fresh seed with the runner dependencies configured above.
+
+```powershell
+$env:LAN_IP = "192.168.1.10"
+docker compose -p chess-hotspot-test -f docker-compose.yml -f compose.lan.yml -f compose.rehearsal.yml -f scripts/e2e/browser.yml up -d --no-build --pull never --wait
+node scripts/e2e/run.cjs en hotspot
+docker compose -p chess-hotspot-test -f docker-compose.yml -f compose.lan.yml -f compose.rehearsal.yml -f scripts/e2e/browser.yml down
+Remove-Item Env:LAN_IP
+```
+
+This tests the preview build with independent sessions, polling of assignments, notifications, results, ranking, role approvals and membership requests. It also checks that a draft title and an intermediate board position survive a polling interval and that reconnection after a brief offline period works. Use a separate fresh project per language so each solution is rated. Check real hotspot routing with the second PC and phone separately.

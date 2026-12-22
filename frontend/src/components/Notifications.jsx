@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { timedApi } from "../api/client.js";
+import usePolling from "../hooks/usePolling.js";
 import useDisclosure from "../hooks/useDisclosure.js";
 import "./notifications.css";
 
@@ -16,33 +17,33 @@ export default function Notifications({ userId }) {
   const [busy, setBusy] = useState(false);
   const turn = useRef(0);
 
+  const pending = useRef(false);
   const refresh = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true;
     const id = ++turn.current;
     try {
       const result = await timedApi("/notifications/");
       if (id !== turn.current) return;
       if (result.user_id !== userId) throw new Error("Session changed");
-      setData(result);
+      setData((old) => JSON.stringify(old) === JSON.stringify(result) ? old : result);
       setFailed(false);
-    } catch {
+    } catch (error) {
       if (id === turn.current) {
         setFailed(true);
-        setData(null);
+        if (error.status === 403 || error.message === "Session changed") setData(null);
       }
+    } finally {
+      if (id === turn.current) pending.current = false;
     }
   }, [userId]);
 
+  usePolling(refresh, !busy);
   useEffect(() => {
-    const check = () => {
-      if (!document.hidden && !busy) refresh();
-    };
-    check();
-    const timer = setInterval(check, 30000);
-    document.addEventListener("visibilitychange", check);
+    if (!document.hidden && !busy) refresh();
     return () => {
       turn.current++;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
+      pending.current = false;
     };
   }, [refresh, open, busy, location.key]);
 

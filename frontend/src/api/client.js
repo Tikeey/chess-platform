@@ -53,7 +53,7 @@ export async function api(path, { method = "GET", body, headers = {}, signal } =
   }
 
   const response = await fetch(`/api${path}`, {
-    signal,
+    signal: signal ?? (upper === "GET" ? AbortSignal.timeout(REQUEST_TIMEOUT_MS) : undefined),
     method: upper,
     headers: finalHeaders,
     body: payload,

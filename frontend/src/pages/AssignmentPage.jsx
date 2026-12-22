@@ -17,11 +17,12 @@ function Results({ assignment }) {
   const { t } = useTranslation();
   const { data, error, reload } = useLoad(
     () => api(`/assignments/${assignment.id}/results/`),
-    assignment.id,
+    JSON.stringify([assignment.id, ...assignment.tasks.map((task) => task.id)]),
   );
 
   if (error) return <LoadError error={error} onRetry={reload} />;
-  if (!data) return <p className="muted">{t("common.loading")}</p>;
+  if (!data || data.task_ids?.some((task, i) => assignment.tasks[i]?.id !== task) ||
+      (data.task_ids && data.task_ids.length !== assignment.tasks.length)) return <p className="muted">{t("common.loading")}</p>;
   if (data.students.length === 0) return <p className="muted">{t("assignments.noStudents")}</p>;
 
   return (

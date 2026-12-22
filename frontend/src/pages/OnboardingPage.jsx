@@ -215,7 +215,7 @@ export default function OnboardingPage() {
     const data = await api("/onboarding/");
     if (isCurrent()) updatePlacement(data.user);
     return data;
-  }, "onboarding");
+  }, "onboarding", { poll: false });
   const state = load.data;
 
   function apply(data) {

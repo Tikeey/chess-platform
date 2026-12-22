@@ -275,10 +275,14 @@ export default function ClassPage() {
   // Assignments exist only in private classes.
   const isPrivate = classroom?.type === "private";
   const canOpen = classroom?.can_open;
-  const lessons = useLoad(() => api(`/classes/${id}/lessons/`), canOpen ? id : null);
+  const activeTab = params.get("tab");
+  const lessons = useLoad(() => api(`/classes/${id}/lessons/`), canOpen ? id : null, {
+    poll: !activeTab || activeTab === "lessons",
+  });
   const assignments = useLoad(
     () => api(`/classes/${id}/assignments/`),
     canOpen && isPrivate ? id : null,
+    { poll: activeTab === "assignments" },
   );
 
   async function run(action) {

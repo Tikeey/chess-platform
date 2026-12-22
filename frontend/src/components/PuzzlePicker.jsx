@@ -23,7 +23,7 @@ export default function PuzzlePicker({ selected, onChange, label }) {
   const found = useLoad(
     () => api(`/puzzles/?q=${encodeURIComponent(debounced)}`),
     debounced || null,
-    { keepPrevious: true },
+    { keepPrevious: true, poll: false },
   );
   const results = query.trim() ? (found.data?.results ?? []) : [];
   // Results of another query must not be added as matches of this one.

@@ -1,6 +1,6 @@
 # 64 Squares maintenance handoff
 
-The exam baseline is v1.0.0. Design 01–07 is integrated. The previous parallel assignments and branch instructions are closed. Read [the specification](../CLAUDE.md) and [exam guide](exam.md) before proposing changes.
+The current exam baseline is v1.1.0. Preserve v1.0.0 as the original release. See the README for the optional phone hotspot and local fallback. Design 01–07 is integrated. The previous parallel assignments and branch instructions are closed. Read [the specification](../CLAUDE.md) and [exam guide](exam.md) before proposing changes.
 
 - Preserve the release tag. Start a new branch from updated main for each approved change. Coordinate ownership of shared layout, locale files, models and scripts.
 - Keep the demo local. The owner controls release, merges and database changes. Never reset the demo or delete its volumes. Use [isolated browser tests](../scripts/e2e/README.md) with a distinct Compose project and one browser stack per port.
